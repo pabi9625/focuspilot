@@ -120,10 +120,15 @@ export function paddedEstimate(
   minutes: number,
   category: string,
   learning: Learning | null,
+  /** Factors the user applied from weekly insights (lower-cased category → factor). */
+  pads: Record<string, number> = {},
 ): { minutes: number; factor: number | null } {
   const f = learning?.estimateFactors[key(category)];
-  if (!f || f.samples < MIN_FACTOR_SAMPLES || f.factor < 1.1) return { minutes, factor: null };
-  return { minutes: Math.round((minutes * f.factor) / 5) * 5, factor: f.factor };
+  const learned = f && f.samples >= MIN_FACTOR_SAMPLES && f.factor >= 1.1 ? f.factor : null;
+  const chosen = pads[key(category)] ?? null;
+  const factor = Math.max(learned ?? 0, chosen ?? 0);
+  if (factor < 1.1) return { minutes, factor: null };
+  return { minutes: Math.round((minutes * factor) / 5) * 5, factor };
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

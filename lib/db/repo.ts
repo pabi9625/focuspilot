@@ -3,6 +3,7 @@ import type {
   CalendarAccountRow,
   CheckinRow,
   ExternalEventRow,
+  InsightRow,
   MessageRow,
   ProfileRow,
   ProtectedBlockRow,
@@ -27,6 +28,7 @@ export type NewCalendarAccount = Pick<CalendarAccountRow, 'provider' | 'email'> 
 export type CalendarAccountPatch = Partial<Pick<CalendarAccountRow, 'is_primary' | 'focuspilot_calendar_id' | 'last_synced_at'>>;
 export type NewExternalEvent = Omit<ExternalEventRow, Owned | 'updated_at'>;
 export type NewStat = Omit<StatsHourlyRow, 'user_id' | 'updated_at'>;
+export type NewInsight = Pick<InsightRow, 'period_start' | 'period_end' | 'content'>;
 export type NewUsage = { provider: string; model: string; prompt_tokens: number; completion_tokens: number };
 
 export type ProfilePatch = Partial<Pick<ProfileRow, 'display_name' | 'timezone' | 'mode' | 'off_until' | 'settings'>>;
@@ -95,4 +97,13 @@ export interface Repo {
   deleteMessagesBefore(iso: string): Promise<void>;
 
   insertUsage(row: NewUsage): Promise<void>;
+
+  /** Newest week first (FR8.4). */
+  listInsights(limit: number): Promise<InsightRow[]>;
+  /** Insert or replace by (user, period_start) — idempotent weekly job. */
+  upsertInsight(row: NewInsight): Promise<InsightRow>;
+  updateInsight(id: string, patch: Pick<InsightRow, 'content'>): Promise<InsightRow>;
+
+  /** FR9.4: delete the signed-in user's account and every row they own (FK cascade). */
+  deleteMyAccount(): Promise<void>;
 }

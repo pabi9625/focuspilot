@@ -14,6 +14,7 @@ import type {
   NewProtected,
   NewRule,
   NewTask,
+  NewInsight,
   NewUsage,
   ProfilePatch,
   Range,
@@ -25,6 +26,7 @@ import {
   CalendarAccountRow,
   CheckinRow,
   ExternalEventRow,
+  InsightRow,
   MessageRow,
   ProfileRow,
   ProtectedBlockRow,
@@ -234,5 +236,28 @@ export class SupabaseRepo implements Repo {
 
   async insertUsage(row: NewUsage) {
     check('usage', await this.db.from('llm_usage').insert(row));
+  }
+
+  async listInsights(limit: number) {
+    return rows(
+      InsightRow,
+      'insights',
+      await this.db.from('insights').select('*').order('period_start', { ascending: false }).limit(limit),
+    );
+  }
+  async upsertInsight(row: NewInsight) {
+    return one(
+      InsightRow,
+      'insight',
+      await this.db.from('insights').upsert(row, { onConflict: 'user_id,period_start' }).select('*').single(),
+    );
+  }
+  async updateInsight(id: string, patch: Pick<InsightRow, 'content'>) {
+    return one(InsightRow, 'insight', await this.db.from('insights').update(patch).eq('id', id).select('*').single());
+  }
+
+  async deleteMyAccount() {
+    const { error } = await this.db.rpc('delete_my_account');
+    if (error) throw new Error(`Could not delete your data: ${error.message}`);
   }
 }

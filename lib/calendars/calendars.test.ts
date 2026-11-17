@@ -292,7 +292,7 @@ describe('sync and write-back', () => {
   it('events from 2 accounts block time; AI blocks go only to the FocusPilot calendar', async () => {
     const { google, deps, repo } = await connected();
     const report = await syncAllGoogle(repo, deps, at('08:00'));
-    expect(report.synced.sort()).toEqual(['me@gmail.com', 'uni@school.edu']);
+    expect(report.synced.map((x) => x.email).sort()).toEqual(['me@gmail.com', 'uni@school.edu']);
     expect(repo.events.filter((e) => e.is_busy)).toHaveLength(2);
     expect(repo.events.find((e) => e.is_all_day)?.is_busy).toBe(false);
     expect(repo.accounts.every((a) => a.last_synced_at)).toBe(true);
@@ -349,7 +349,7 @@ describe('sync and write-back', () => {
     setNow(at('11:00'));
     google.silentWorks = false;
     const r = await syncAllGoogle(repo, deps, at('11:00'));
-    expect(r.reconnect.sort()).toEqual(['me@gmail.com', 'uni@school.edu']);
+    expect(r.reconnect.map((x) => x.email).sort()).toEqual(['me@gmail.com', 'uni@school.edu']);
     expect(r.writeBack).toBeNull();
   });
 

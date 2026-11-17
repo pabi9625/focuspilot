@@ -4,6 +4,7 @@ import { categories, dailyBars, heatmap, HEAT_HOURS, kpis, periodRange, todayIte
 import { parseSettings } from '../../planning/settings';
 import { DAY, formatDuration } from '../../time';
 import { colors, heatColor } from '../tokens';
+import { InsightsCard } from '../dashboard/InsightsCard';
 import { STATUS_PILL, useLoad } from '../useLoad';
 import { useRepo } from '../usePlan';
 
@@ -240,18 +241,7 @@ function DashboardBody({ data, period }: { data: Data; period: Period }) {
           ))}
         </section>
 
-        <section className="card flex flex-col gap-3 p-[18px]" aria-labelledby="insights">
-          <div className="flex items-center justify-between">
-            <h2 id="insights" className="m-0 text-base font-semibold">
-              AI insights
-            </h2>
-            <span className="text-xs text-subtle">Weekly</span>
-          </div>
-          <p className="m-0 text-sm leading-normal text-ink-2">
-            Weekly insights — what went well, where time leaked and what to change — arrive in the next update. They'll be written by
-            your insights model every Sunday evening.
-          </p>
-        </section>
+        <InsightsCard />
       </div>
 
       <section className="card flex flex-col gap-2.5 p-[18px]" aria-labelledby="today-list">

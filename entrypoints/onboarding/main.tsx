@@ -121,10 +121,13 @@ function CalendarsStep() {
     <>
       <h1 className="m-0 font-display text-2xl font-semibold">Calendars (optional)</h1>
       <p className="m-0 text-sm text-ink-2">
-        Connecting Google and Outlook calendars arrives in a later update. Until then, tell FocusPilot about fixed events in chat
-        (“I have a meeting 2–3pm tomorrow” → protected time).
+        Connect your Google and Outlook calendars so work is planned around your meetings. FocusPilot only reads them; its own
+        blocks go into a separate &ldquo;FocusPilot&rdquo; calendar in Google. You can skip this and do it later in Settings.
       </p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn-secondary" onClick={() => void chrome.tabs.create({ url: chrome.runtime.getURL('/options.html#calendars') })}>
+          Connect calendars
+        </button>
         <button type="button" className="btn-primary" onClick={() => void finish()}>
           Open FocusPilot
         </button>
@@ -138,6 +141,9 @@ function Onboarding() {
   const [step, setStep] = useState(1);
   const signedIn = auth.status === 'signed-in';
   const current = signedIn ? step : 0;
+  const params = new URLSearchParams(location.search);
+  const deleted = params.get('deleted') === '1';
+  const deletedNote = params.get('note');
 
   return (
     <div className="min-h-screen bg-bg px-4 py-10">
@@ -152,6 +158,13 @@ function Onboarding() {
             <p role="alert" className="m-0 text-sm text-warn-ink">
               {auth.message}
             </p>
+          )}
+
+          {auth.status === 'signed-out' && deleted && (
+            <div role="status" className="flex flex-col gap-1 rounded-btn bg-free-soft p-3 text-sm text-free-ink">
+              <span className="font-semibold">Your FocusPilot account and data were deleted.</span>
+              {deletedNote && <span>{deletedNote}</span>}
+            </div>
           )}
 
           {auth.status === 'signed-out' && (

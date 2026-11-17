@@ -15,9 +15,14 @@ export default defineConfig({
     // and the Supabase redirect allow-list). See extension-key.json for the resulting ID.
     key: extensionKey.key,
     permissions: ['storage', 'alarms', 'notifications', 'sidePanel', 'identity'],
-    // Known AI provider APIs (FR-AI6). Custom base URLs are requested at runtime.
-    // + Google Calendar API & user info (FR1, Phase 2).
-    host_permissions: [...PROVIDER_HOST_PERMISSIONS, 'https://www.googleapis.com/*'],
+    // Permission review (Phase 3) — each one is used:
+    // storage: AI keys, tokens, settings (chrome.storage.local only) · alarms: 1-min check-in tick,
+    // 15-min calendar sync · notifications: check-ins, reconnect, weekly insights · sidePanel: chat ·
+    // identity: Google/Microsoft OAuth via launchWebAuthFlow. No tabs/scripting/history/content scripts.
+    // Hosts: known AI provider APIs (FR-AI6; custom base URLs are requested at runtime), Google Calendar
+    // API + user info (FR1), Microsoft Graph (FR1.6, read-only). login.microsoftonline.com is NOT listed:
+    // its token endpoint must be called cross-origin for SPA apps (CORS), which it supports.
+    host_permissions: [...PROVIDER_HOST_PERMISSIONS, 'https://www.googleapis.com/*', 'https://graph.microsoft.com/*'],
     optional_host_permissions: OPTIONAL_HOST_PERMISSIONS,
     content_security_policy: {
       extension_pages: "script-src 'self'; object-src 'self'; base-uri 'self'; form-action 'none'",

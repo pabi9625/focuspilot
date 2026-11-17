@@ -167,7 +167,7 @@ export function buildTools(ctx: AgentContext): ToolSet {
           const created: { task: TaskRow; paddedFrom: number | null; factor: number | null }[] = [];
           for (const t of args.tasks) {
             // FR7.2: pad estimates for categories that usually take longer than planned.
-            const pad = paddedEstimate(t.est_minutes, t.category, learning);
+            const pad = paddedEstimate(t.est_minutes, t.category, learning, parseSettings(profile.settings).estimatePads);
             const task = await repo.insertTask({
               title: t.title,
               category: t.category,

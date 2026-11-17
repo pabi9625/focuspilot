@@ -1,10 +1,14 @@
 import { defineBackground } from 'wxt/utils/define-background';
-import { refreshCache } from '../lib/background/cache';
-import { parseNotificationId, type Notifier } from '../lib/background/notify';
+import { loadCache, refreshCache } from '../lib/background/cache';
+import { insightContent, notificationId, parseNotificationId, type Notifier } from '../lib/background/notify';
 import { handleButton, handleClick, notifyReconnect, runTick, type BackgroundDeps } from '../lib/background/tick';
-import { chromeGoogleDeps, googleClientId, syncAllGoogle } from '../lib/calendars/google';
+import { chromeGoogleDeps, googleClientId } from '../lib/calendars/google';
+import { chromeMicrosoftDeps, microsoftClientId } from '../lib/calendars/microsoft';
+import { syncAllCalendars } from '../lib/calendars/sync-all';
 import { getSupabase } from '../lib/db/client';
 import { SupabaseRepo } from '../lib/db/supabase-repo';
+import { maybeWeeklyInsight } from '../lib/insights/run';
+import { keyStore } from '../lib/llm';
 import { idbKV } from '../lib/local/kv';
 import { CALENDAR_SYNC_NOW, PLAN_CHANGED } from '../lib/ui/bus';
 
@@ -56,8 +60,27 @@ async function tick() {
   await navigator.locks.request('focuspilot-tick', { ifAvailable: true }, async (lock) => {
     if (!lock) return;
     const d = await deps();
-    if (d) await runTick(d).catch((e: unknown) => console.warn('FocusPilot tick failed', e instanceof Error ? e.message : e));
+    if (!d) return;
+    await runTick(d).catch((e: unknown) => console.warn('FocusPilot tick failed', e instanceof Error ? e.message : e));
+    await weeklyInsight(d).catch((e: unknown) => console.warn('FocusPilot insights failed', e instanceof Error ? e.message : e));
   });
+}
+
+/** FR8.4: weekly insight every Sunday evening (or at the next start if Chrome was closed). */
+async function weeklyInsight(d: BackgroundDeps) {
+  const cached = await loadCache(d.kv);
+  await maybeWeeklyInsight(
+    {
+      repo: d.repo,
+      kv: d.kv,
+      now: Date.now(),
+      ...(cached ? { timezone: cached.timezone } : {}),
+      onCreated: async (content) => {
+        await notifier.show(notificationId.insight(String(Date.now())), insightContent(content.bullets[0]?.text ?? 'See what went well and what to change.'));
+      },
+    },
+    async () => (await keyStore.resolveRole('insights')) ?? (await keyStore.resolveRole('agent')),
+  );
 }
 
 async function ensureAlarm() {
@@ -65,16 +88,22 @@ async function ensureAlarm() {
   if (!(await chrome.alarms.get(CALENDAR_ALARM))) await chrome.alarms.create(CALENDAR_ALARM, { periodInMinutes: 15, delayInMinutes: 0.5 });
 }
 
-/** Google sync + write-back (FR1.3, FR1.4). Locked so overlapping alarms don't race. */
+/** Calendar sync (Google + Outlook) and Google write-back (FR1.3, FR1.4, FR1.6). Locked so alarms don't race. */
 async function calendarSync(writeBackOnly: boolean) {
-  const clientId = googleClientId();
-  if (!clientId) return;
+  const googleId = googleClientId();
+  const msId = microsoftClientId();
+  if (!googleId && !msId) return;
   await navigator.locks.request('focuspilot-calendar', { ifAvailable: true }, async (lock) => {
     if (!lock) return;
     const d = await deps();
     if (!d) return;
     try {
-      const report = await syncAllGoogle(d.repo, chromeGoogleDeps(clientId), Date.now(), { writeBackOnly });
+      const report = await syncAllCalendars(
+        d.repo,
+        { google: googleId ? chromeGoogleDeps(googleId) : null, microsoft: msId ? chromeMicrosoftDeps(msId) : null },
+        Date.now(),
+        { writeBackOnly },
+      );
       if (!writeBackOnly) await notifyReconnect(d, report.reconnect);
       if (report.replanned) {
         await refreshCache(d.repo, d.kv, Date.now()).catch(() => undefined);
@@ -126,9 +155,14 @@ export default defineBackground(() => {
   chrome.notifications.onClicked.addListener((id) => {
     const parsed = parseNotificationId(id);
     if (parsed?.kind === 'reconnect') {
-      // Reconnecting needs Google's consent window — do it from Settings.
+      // Reconnecting needs the provider's consent window — do it from Settings.
       void chrome.notifications.clear(id);
       void chrome.tabs.create({ url: chrome.runtime.getURL('/options.html#calendars') });
+      return;
+    }
+    if (parsed?.kind === 'insight') {
+      void chrome.notifications.clear(id);
+      void chrome.tabs.create({ url: chrome.runtime.getURL('/dashboard.html#/') });
       return;
     }
     void openPanel();

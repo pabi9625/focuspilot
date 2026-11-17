@@ -95,6 +95,20 @@ export async function syncGoogleAccount(
     }
   }
 
+  return storeAccountEvents(repo, account, rows, range, now);
+}
+
+/**
+ * Replace one account's synced events in the window (any provider): upsert what's there, delete what's
+ * gone, stamp last_synced_at. Returns whether busy time changed (→ re-plan, FR3.3).
+ */
+export async function storeAccountEvents(
+  repo: Repo,
+  account: CalendarAccountRow,
+  rows: NewExternalEvent[],
+  range: { from: string; to: string },
+  now: number,
+): Promise<{ busyChanged: boolean; events: number }> {
   const existing = (await repo.listExternalEvents(range)).filter((e) => e.account_id === account.id);
   const before = busyKey(existing);
   await repo.upsertExternalEvents(rows);

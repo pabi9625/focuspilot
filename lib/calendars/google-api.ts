@@ -157,6 +157,14 @@ export class GoogleCalendarApi {
       throw e;
     }
   }
+  async _deleteCalendar(calendarId: string): Promise<void> {
+    try {
+      await this.request(`/calendars/${encodeURIComponent(calendarId)}`, { method: 'DELETE' });
+    } catch (e) {
+      if (e instanceof GoogleApiError && (e.status === 404 || e.status === 410)) return;
+      throw e;
+    }
+  }
 }
 
 /** Marker in the dedicated calendar's description — also used to exclude it from busy-time sync. */
@@ -181,5 +189,15 @@ export class FocusPilotCalendar {
   }
   delete(eventId: string) {
     return this.api._deleteEvent(this.calendarId, eventId);
+  }
+  /** FR9.4: remove the whole FocusPilot calendar — only if it really is ours (marker check). */
+  async removeCalendar(): Promise<boolean> {
+    const cal = await this.api.getCalendar(this.calendarId);
+    if (!cal) return false;
+    if (!(cal.description ?? '').includes(FOCUSPILOT_CALENDAR_MARKER)) {
+      throw new Error('Refusing to delete a calendar FocusPilot did not create.');
+    }
+    await this.api._deleteCalendar(this.calendarId);
+    return true;
   }
 }

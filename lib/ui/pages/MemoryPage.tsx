@@ -1,6 +1,9 @@
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { removePreference } from '../../insights/apply';
 import { readLearning } from '../../learning/run';
+import { parseSettings } from '../../planning/settings';
+import { notifyPlanChanged } from '../bus';
 import { formatDayTime } from '../../time';
 import { useLoad } from '../useLoad';
 import { useRepo } from '../usePlan';
@@ -11,7 +14,15 @@ export function MemoryPage() {
   const [message, setMessage] = useState<string | null>(null);
   const { data, error, reload } = useLoad(async () => {
     const [profile, memory] = await Promise.all([repo.getProfile(), repo.listMemory()]);
-    return { tz: profile.timezone, now: Date.now(), memory, learning: readLearning(profile.settings) };
+    const settings = parseSettings(profile.settings);
+    return {
+      tz: profile.timezone,
+      now: Date.now(),
+      memory,
+      learning: readLearning(profile.settings),
+      prefs: settings.hourPreferences,
+      pads: Object.entries(settings.estimatePads),
+    };
   }, []);
 
   const remove = async (id: string, fact: string) => {
@@ -19,6 +30,18 @@ export function MemoryPage() {
     try {
       await repo.deleteMemory(id);
       setMessage('Forgotten.');
+      reload();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const dropPreference = async (target: Parameters<typeof removePreference>[2], label: string) => {
+    if (!window.confirm(`Stop using “${label}” when planning?`)) return;
+    try {
+      await removePreference(repo, Date.now(), target);
+      setMessage('Removed. Your plan was updated.');
+      notifyPlanChanged();
       reload();
     } catch (e) {
       setMessage(e instanceof Error ? e.message : String(e));
@@ -65,6 +88,47 @@ export function MemoryPage() {
           </div>
         ))}
       </section>
+
+      {data && (data.prefs.length > 0 || data.pads.length > 0) && (
+        <section className="card flex flex-col p-[18px]" aria-labelledby="prefs">
+          <h2 id="prefs" className="m-0 mb-1 text-base font-semibold">
+            Planning preferences
+          </h2>
+          <span className="mb-2 text-[13px] text-subtle">Applied from your weekly insights. The scheduler follows them when it can.</span>
+          {data.prefs.map((p) => (
+            <div key={p.id} className="flex items-center gap-3 border-b border-divider py-2.5 last:border-b-0">
+              <span className={`rounded-md px-2 py-[2px] text-xs font-medium ${p.effect === 'avoid' ? 'bg-warn-soft text-warn-ink' : 'bg-primary-soft text-primary-ink'}`}>
+                {p.effect === 'avoid' ? 'Avoid' : 'Prefer'}
+              </span>
+              <span className="flex-1 text-sm text-ink-2">{p.label}</span>
+              <button
+                type="button"
+                aria-label={`Remove preference: ${p.label}`}
+                onClick={() => void dropPreference({ hourPreferenceId: p.id }, p.label)}
+                className="flex h-9 w-9 items-center justify-center rounded-input border border-warn-line text-warn-ink hover:bg-warn-soft"
+              >
+                <Trash2 size={15} aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+          {data.pads.map(([cat, factor]) => (
+            <div key={cat} className="flex items-center gap-3 border-b border-divider py-2.5 last:border-b-0">
+              <span className="rounded-md bg-fill px-2 py-[2px] text-xs font-medium text-muted">Estimates</span>
+              <span className="flex-1 text-sm text-ink-2">
+                Pad <strong className="font-semibold">{cat}</strong> estimates by {factor}×
+              </span>
+              <button
+                type="button"
+                aria-label={`Remove estimate padding for ${cat}`}
+                onClick={() => void dropPreference({ padCategory: cat }, `pad ${cat} estimates ${factor}×`)}
+                className="flex h-9 w-9 items-center justify-center rounded-input border border-warn-line text-warn-ink hover:bg-warn-soft"
+              >
+                <Trash2 size={15} aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
 
       <section className="card flex flex-col gap-2 p-[18px]" aria-labelledby="learned">
         <h2 id="learned" className="m-0 text-base font-semibold">

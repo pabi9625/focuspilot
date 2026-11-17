@@ -11,6 +11,7 @@ import type {
   NewProtected,
   NewRule,
   NewTask,
+  NewInsight,
   NewUsage,
   ProfilePatch,
   Range,
@@ -22,6 +23,7 @@ import type {
   CalendarAccountRow,
   CheckinRow,
   ExternalEventRow,
+  InsightRow,
   MessageRow,
   ProfileRow,
   ProtectedBlockRow,
@@ -55,6 +57,7 @@ export class MemoryRepo implements Repo {
   stats: StatsHourlyRow[] = [];
   messages: MessageRow[] = [];
   usage: NewUsage[] = [];
+  insights: InsightRow[] = [];
 
   constructor(
     private readonly clock: () => number = Date.now,
@@ -256,5 +259,42 @@ export class MemoryRepo implements Repo {
 
   async insertUsage(row: NewUsage) {
     this.usage.push(row);
+  }
+
+  async listInsights(limit: number) {
+    return structuredClone([...this.insights].sort((a, b) => b.period_start.localeCompare(a.period_start)).slice(0, limit));
+  }
+  async upsertInsight(row: NewInsight) {
+    const existing = this.insights.find((i) => i.period_start === row.period_start);
+    if (existing) {
+      Object.assign(existing, row, { created_at: this.now() });
+      return structuredClone(existing);
+    }
+    const created: InsightRow = { ...row, id: uuid(), user_id: USER, created_at: this.now() };
+    this.insights.push(created);
+    return structuredClone(created);
+  }
+  async updateInsight(id: string, patch: Pick<InsightRow, 'content'>) {
+    const row = this.insights.find((i) => i.id === id);
+    if (!row) throw new Error('Could not save insight: not found');
+    row.content = patch.content;
+    return structuredClone(row);
+  }
+
+  deleted = false;
+  async deleteMyAccount() {
+    this.deleted = true;
+    this.tasks = [];
+    this.blocks = [];
+    this.protectedBlocks = [];
+    this.rules = [];
+    this.events = [];
+    this.accounts = [];
+    this.checkins = [];
+    this.memory = [];
+    this.stats = [];
+    this.messages = [];
+    this.usage = [];
+    this.insights = [];
   }
 }

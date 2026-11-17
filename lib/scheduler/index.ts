@@ -1,2 +1,2 @@
 export * from './types';
-export { expandWeeklyRules, schedule, windowKindForTask } from './schedule';
+export { expandWeeklyRules, hourPreferenceMatches, schedule, windowKindForTask } from './schedule';

@@ -284,11 +284,14 @@ export async function handleClick(deps: BackgroundDeps, parsed: ParsedNotificati
 
 
 /** Show one "Reconnect <account>" notification per broken account (FR1.2); forget fixed ones. */
-export async function notifyReconnect(deps: BackgroundDeps, broken: string[]): Promise<void> {
+export async function notifyReconnect(deps: BackgroundDeps, broken: { provider: 'google' | 'microsoft'; email: string }[]): Promise<void> {
   const engine = await loadEngine(deps.kv);
-  for (const email of broken) {
-    if (!engine.reconnectShown.includes(email)) await deps.notifier.show(notificationId.reconnect(email), reconnectContent(email));
+  const keys = broken.map((b) => `${b.provider}:${b.email}`);
+  for (const b of broken) {
+    if (!engine.reconnectShown.includes(`${b.provider}:${b.email}`)) {
+      await deps.notifier.show(notificationId.reconnect(b.provider, b.email), reconnectContent(b.provider, b.email));
+    }
   }
-  engine.reconnectShown = broken;
+  engine.reconnectShown = keys;
   await saveEngine(deps.kv, engine, deps.now);
 }

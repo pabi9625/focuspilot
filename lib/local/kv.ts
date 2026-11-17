@@ -36,6 +36,11 @@ export const idbKV: KV = {
   },
 };
 
+/** FR9.4: wipe all device-local state (the DB stays open in other pages/the worker, so clear, don't drop). */
+export async function clearLocalKV(): Promise<void> {
+  await (await db()).clear(STORE);
+}
+
 export function memoryKV(): KV & { data: Map<string, unknown> } {
   const data = new Map<string, unknown>();
   return {

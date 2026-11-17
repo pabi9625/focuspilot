@@ -2,10 +2,8 @@ import { z } from 'zod';
 import type { Repo } from '../db/repo';
 import type { CalendarAccountRow } from '../db/schema';
 import type { StorageArea } from '../llm';
-import { replan } from '../planning/replan';
 import { buildGoogleAuthUrl, missingScopes, parseGoogleRedirect } from './google-auth';
-import { FocusPilotCalendar, GoogleApiError, GoogleCalendarApi, type FetchFn } from './google-api';
-import { ensureFocusPilotCalendar, syncGoogleAccount, writeBackBlocks } from './sync';
+import { GoogleCalendarApi, type FetchFn } from './google-api';
 
 /** Calendar tokens: chrome.storage.local ONLY (FR1.2, CLAUDE.md). Keyed by account email. */
 export const CALENDAR_TOKENS_KEY = 'focuspilot.calendar.tokens';
@@ -124,50 +122,4 @@ export async function makePrimary(repo: Repo, account: CalendarAccountRow): Prom
     if (a.is_primary && a.id !== account.id) await repo.updateCalendarAccount(a.id, { is_primary: false });
   }
   await repo.updateCalendarAccount(account.id, { is_primary: true });
-}
-
-export type SyncReport = {
-  synced: string[];
-  reconnect: string[];
-  errors: { email: string; message: string }[];
-  replanned: boolean;
-  writeBack: { inserted: number; updated: number; deleted: number } | null;
-};
-
-/**
- * Sync all Google accounts (every 15 min + on demand), re-plan if busy time changed,
- * then write AI blocks to the FocusPilot calendar in the primary account.
- */
-export async function syncAllGoogle(repo: Repo, deps: GoogleDeps, now: number, opts: { writeBackOnly?: boolean } = {}): Promise<SyncReport> {
-  const report: SyncReport = { synced: [], reconnect: [], errors: [], replanned: false, writeBack: null };
-  const accounts = (await repo.listCalendarAccounts()).filter((a) => a.provider === 'google');
-  let busyChanged = false;
-  if (!opts.writeBackOnly) {
-    for (const account of accounts) {
-      try {
-        const r = await syncGoogleAccount(repo, apiFor(deps, account.email), account, accounts, now);
-        busyChanged ||= r.busyChanged;
-        report.synced.push(account.email);
-      } catch (e) {
-        if (e instanceof NeedsReconnectError || (e instanceof GoogleApiError && e.status === 401)) report.reconnect.push(account.email);
-        else report.errors.push({ email: account.email, message: e instanceof Error ? e.message : String(e) });
-      }
-    }
-    if (busyChanged) {
-      await replan(repo, now, { taskIds: [] }); // FR3.3: calendar change → move clashing work
-      report.replanned = true;
-    }
-  }
-  const primary = accounts.find((a) => a.is_primary);
-  if (primary && !report.reconnect.includes(primary.email)) {
-    try {
-      const api = apiFor(deps, primary.email);
-      const calendarId = await ensureFocusPilotCalendar(repo, api, (await repo.listCalendarAccounts()).find((a) => a.id === primary.id) ?? primary);
-      report.writeBack = await writeBackBlocks(repo, new FocusPilotCalendar(api, calendarId), now);
-    } catch (e) {
-      if (e instanceof NeedsReconnectError || (e instanceof GoogleApiError && e.status === 401)) report.reconnect.push(primary.email);
-      else report.errors.push({ email: primary.email, message: e instanceof Error ? e.message : String(e) });
-    }
-  }
-  return report;
 }

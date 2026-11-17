@@ -16,6 +16,7 @@ import {
 import {
   DEFAULT_SCHEDULER_SETTINGS,
   type ExistingBlock,
+  type HourPreference,
   type HourStat,
   type Ms,
   type PlacedBlock,
@@ -37,6 +38,9 @@ const W_WINDOW = 2;
 const W_DEEP_WORK = 2;
 const W_STATS = 4; // × (completionRate − 0.5)
 const W_LENGTH = 1; // × len / maxChunk — prefer full chunks over fragments
+/** Applied insight preferences: "avoid" outweighs every other soft signal (and ~2 weeks of delay). */
+const W_PREF_AVOID = -12;
+const W_PREF_PREFER = 3;
 
 const OCCUPYING: ExistingBlock['status'][] = ['planned', 'active', 'done', 'partial'];
 const COMMITTED: ExistingBlock['status'][] = ['planned', 'active'];
@@ -52,6 +56,17 @@ export function windowKindForTask(task: Pick<SchedulerTask, 'category' | 'priori
 }
 
 type Labeled = Interval & { label: string | null };
+
+/** Does an insight hour preference cover this category at this local weekday/hour? */
+export function hourPreferenceMatches(pref: HourPreference, category: string, weekday: number, hour: number): boolean {
+  if (pref.category !== null && pref.category.trim().toLowerCase() !== category.trim().toLowerCase()) return false;
+  const wraps = pref.toHour <= pref.fromHour;
+  const inHours = wraps ? hour >= pref.fromHour || hour < pref.toHour : hour >= pref.fromHour && hour < pref.toHour;
+  if (!inHours) return false;
+  // A wrapped window belongs to the day it starts on ("Fri 22–02" covers Sat 01:00).
+  const day = wraps && hour < pref.toHour ? (weekday + 6) % 7 : weekday;
+  return pref.weekdays === null || pref.weekdays.includes(day);
+}
 
 function timeOfDay(minuteOfDay: number): TimeOfDay | null {
   if (minuteOfDay >= 5 * 60 && minuteOfDay < 12 * 60) return 'morning';
@@ -204,6 +219,7 @@ export function schedule(input: ScheduleInput): ScheduleResult {
     deep_work: expandWeeklyRules(input.rules, 'deep_work', tz, horizonStart, horizonEnd),
   };
   const inWindow = (kind: WindowKind, ms: Ms) => windows[kind].some((w) => ms >= w.start && ms < w.end);
+  const prefs = input.hourPreferences ?? [];
   const statsByKey = new Map<string, HourStat>();
   for (const st of input.stats) statsByKey.set(`${st.category.toLowerCase()}|${st.weekday}|${st.hour}`, st);
   const todayIndex = Math.floor(Date.UTC(...dateTuple(localDateOf(input.now, tz))) / DAY);
@@ -293,7 +309,14 @@ export function schedule(input: ScheduleInput): ScheduleResult {
       if (task.priority <= 2 && inWindow('deep_work', st)) score += W_DEEP_WORK;
       const stat = statFor(st);
       if (stat) score += W_STATS * (stat.completionRate - 0.5);
+      for (const pref of prefsAt(st)) score += pref.effect === 'avoid' ? W_PREF_AVOID : W_PREF_PREFER;
       return score;
+    }
+
+    function prefsAt(st: Ms): HourPreference[] {
+      if (!prefs.length) return [];
+      const p = localParts(st, tz);
+      return prefs.filter((pref) => hourPreferenceMatches(pref, task.category, p.weekday, p.hour));
     }
 
     function statFor(st: Ms): HourStat | undefined {
@@ -324,6 +347,10 @@ export function schedule(input: ScheduleInput): ScheduleResult {
       if (stat && stat.completionRate > 0.5) {
         reasons.push(`Good hour for ${t.category}: ${Math.round(stat.completionRate * 100)}% done here before`);
         soft = true;
+      }
+      for (const pref of prefsAt(block.start)) {
+        reasons.push(pref.effect === 'prefer' ? `You chose: ${pref.label}` : `No better free slot, so this breaks “${pref.label}”`);
+        soft ||= pref.effect === 'prefer';
       }
       const before = obstacles.find((o) => o.label && o.end + buffer === block.start);
       if (before && buffer > 0) reasons.push(`${s.bufferMinutes} min buffer after ${before.label}`);

@@ -25,7 +25,8 @@ export const notificationId = {
   offline: (day: string) => `off|${day}`,
   catchup: (at: number) => `cu|${at}`,
   info: (at: number) => `info|${at}`,
-  reconnect: (email: string) => `rc|${email}`,
+  reconnect: (provider: 'google' | 'microsoft', email: string) => `rc|${provider}|${email}`,
+  insight: (periodStart: string) => `ins|${periodStart}`,
 };
 
 export type ParsedNotificationId =
@@ -33,7 +34,8 @@ export type ParsedNotificationId =
   | { kind: 'offline' }
   | { kind: 'catchup' }
   | { kind: 'info' }
-  | { kind: 'reconnect'; email: string };
+  | { kind: 'reconnect'; provider: 'google' | 'microsoft'; email: string }
+  | { kind: 'insight' };
 
 export function parseNotificationId(id: string): ParsedNotificationId | null {
   const [kind, a, b, c] = id.split('|');
@@ -41,7 +43,9 @@ export function parseNotificationId(id: string): ParsedNotificationId | null {
   if (kind === 'off') return { kind: 'offline' };
   if (kind === 'cu') return { kind: 'catchup' };
   if (kind === 'info') return { kind: 'info' };
-  if (kind === 'rc' && a) return { kind: 'reconnect', email: a };
+  if (kind === 'rc' && a && b) return { kind: 'reconnect', provider: a === 'microsoft' ? 'microsoft' : 'google', email: b };
+  if (kind === 'rc' && a) return { kind: 'reconnect', provider: 'google', email: a }; // Phase 2 ids
+  if (kind === 'ins') return { kind: 'insight' };
   return null;
 }
 
@@ -92,13 +96,22 @@ export function movedContent(title: string, start: number, tz: string, now: numb
   return { title: 'Plan updated', message: `Moved “${title}” to ${formatDayTime(start, tz, now, true)}.` };
 }
 
-/** FR1.2: silent token renewal failed. */
-export function reconnectContent(email: string): NotificationContent {
+/** FR1.2 / FR1.6: silent token renewal failed. */
+export function reconnectContent(provider: 'google' | 'microsoft', email: string): NotificationContent {
   return {
     title: `Reconnect ${email}`,
-    message: 'FocusPilot lost access to this Google Calendar. Click to reconnect it in Settings.',
+    message: `FocusPilot lost access to this ${provider === 'microsoft' ? 'Outlook' : 'Google'} calendar. Click to reconnect it in Settings.`,
     contextMessage: 'Calendars',
     requireInteraction: true,
+  };
+}
+
+/** FR8.4: the weekly insight is ready (Sunday evening). */
+export function insightContent(firstBullet: string): NotificationContent {
+  return {
+    title: 'Your weekly insights are ready',
+    message: firstBullet.length > 140 ? `${firstBullet.slice(0, 137)}…` : firstBullet,
+    contextMessage: 'Open the dashboard',
   };
 }
 

@@ -223,14 +223,22 @@ describe('nightly learning and calendar reconnects', () => {
 
   it('shows one reconnect notification per broken account and forgets fixed ones', async () => {
     const { notifier, deps, kv } = await setup();
-    await notifyReconnect(deps(), ['me@gmail.com']);
-    await notifyReconnect(deps(), ['me@gmail.com']);
+    const g = { provider: 'google' as const, email: 'me@gmail.com' };
+    const ms = { provider: 'microsoft' as const, email: 'me@company.com' };
+    await notifyReconnect(deps(), [g]);
+    await notifyReconnect(deps(), [g]);
     expect(notifier.shown.map((n) => n.content.title)).toEqual(['Reconnect me@gmail.com']);
-    expect(parseNotificationId(notifier.shown[0]!.id)).toEqual({ kind: 'reconnect', email: 'me@gmail.com' });
+    expect(parseNotificationId(notifier.shown[0]!.id)).toEqual({ kind: 'reconnect', provider: 'google', email: 'me@gmail.com' });
+    await notifyReconnect(deps(), [g, ms]);
+    expect(notifier.shown).toHaveLength(2);
+    expect(notifier.shown[1]!.content.message).toContain('Outlook');
+    expect(parseNotificationId(notifier.shown[1]!.id)).toEqual({ kind: 'reconnect', provider: 'microsoft', email: 'me@company.com' });
     await notifyReconnect(deps(), []);
     expect((await loadEngine(kv)).reconnectShown).toEqual([]);
-    await notifyReconnect(deps(), ['me@gmail.com']);
-    expect(notifier.shown).toHaveLength(2);
+    await notifyReconnect(deps(), [g]);
+    expect(notifier.shown).toHaveLength(3);
+    // Phase 2 notification ids (rc|email) still parse.
+    expect(parseNotificationId('rc|old@gmail.com')).toEqual({ kind: 'reconnect', provider: 'google', email: 'old@gmail.com' });
   });
 });
 

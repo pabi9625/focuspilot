@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { addLocalDays, expandOccurrences, localParts, parseHHMM, zonedToUtc, type LocalDate } from '../time';
-import { schedule, windowKindForTask } from './schedule';
+import { hourPreferenceMatches, schedule, windowKindForTask } from './schedule';
 import {
   DEFAULT_SCHEDULER_SETTINGS,
   type AvailabilityRule,
   type ExistingBlock,
+  type HourPreference,
   type ScheduleInput,
   type ScheduleResult,
   type SchedulerTask,
@@ -411,6 +412,60 @@ describe('soft preferences', () => {
     const stats = [{ category: 'general', weekday: 1, hour: 10, plannedCount: 1, doneCount: 1, completionRate: 1 }];
     const r = run(input({ stats, tasks: [task()] }));
     expect(hm(r.blocks[0]!.start)).toBe('08:00');
+  });
+});
+
+describe('hour preferences from weekly insights', () => {
+  const pref = (over: Partial<HourPreference> = {}): HourPreference => ({
+    category: null,
+    weekdays: null,
+    fromHour: 8,
+    toHour: 12,
+    effect: 'avoid',
+    label: 'No work before noon',
+    ...over,
+  });
+
+  it('matches category (case-insensitive), weekday and hour range', () => {
+    expect(hourPreferenceMatches(pref({ category: 'Study' }), ' study ', 1, 9)).toBe(true);
+    expect(hourPreferenceMatches(pref({ category: 'Study' }), 'Work', 1, 9)).toBe(false);
+    expect(hourPreferenceMatches(pref({ weekdays: [2] }), 'x', 1, 9)).toBe(false);
+    expect(hourPreferenceMatches(pref({ weekdays: [1] }), 'x', 1, 9)).toBe(true);
+    expect(hourPreferenceMatches(pref(), 'x', 1, 12)).toBe(false);
+  });
+
+  it('wrapped windows belong to the day they start on', () => {
+    const late = pref({ fromHour: 22, toHour: 2, weekdays: [5] });
+    expect(hourPreferenceMatches(late, 'x', 5, 23)).toBe(true);
+    expect(hourPreferenceMatches(late, 'x', 6, 1)).toBe(true); // Sat 01:00 is Friday night
+    expect(hourPreferenceMatches(late, 'x', 6, 23)).toBe(false);
+    expect(hourPreferenceMatches(late, 'x', 5, 1)).toBe(false); // Fri 01:00 is Thursday night
+  });
+
+  it('avoid: moves work out of the avoided hours', () => {
+    const r = run(input({ hourPreferences: [pref()], tasks: [task()] }));
+    expect(hm(r.blocks[0]!.start)).toBe('12:00');
+    expect(dayKey(r.blocks[0]!.start)).toBe('11/16');
+  });
+
+  it('avoid: only for the named category', () => {
+    const r = run(input({ hourPreferences: [pref({ category: 'Study' })], tasks: [task({ category: 'general' })] }));
+    expect(hm(r.blocks[0]!.start)).toBe('08:00');
+  });
+
+  it('avoid is soft: still used when nothing else fits before the deadline, and says so', () => {
+    const busy = [{ start: at(0, '12:00'), end: at(0, '23:30'), label: 'Conference' }];
+    const t = task({ deadline: at(0, '23:00') });
+    const r = run(input({ busy, hourPreferences: [pref()], tasks: [t] }));
+    expect(hm(r.blocks[0]!.start)).toBe('08:00');
+    expect(r.blocks[0]!.reasons.some((x) => x.includes('breaks “No work before noon”'))).toBe(true);
+    expect(r.unscheduled).toHaveLength(0);
+  });
+
+  it('prefer: pulls work into the preferred hours with a reason', () => {
+    const r = run(input({ hourPreferences: [pref({ effect: 'prefer', fromHour: 15, toHour: 17, label: 'Study in the afternoon' })], tasks: [task()] }));
+    expect(hm(r.blocks[0]!.start)).toBe('15:00');
+    expect(r.blocks[0]!.reasons).toContain('You chose: Study in the afternoon');
   });
 });
 

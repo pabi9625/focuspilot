@@ -75,6 +75,23 @@ export interface HourStat {
   completionRate: number;
 }
 
+/**
+ * A soft hour preference the user accepted from weekly insights (FR8.4 "Apply suggestions").
+ * Never a hard rule: an "avoid" window is still used when nothing else fits (productivity bias, FR7.3).
+ */
+export interface HourPreference {
+  /** null = every category. Matched case-insensitively. */
+  category: string | null;
+  /** 0 = Sunday … 6 = Saturday; null = every day. */
+  weekdays: number[] | null;
+  /** Local hours [fromHour, toHour). toHour <= fromHour wraps past midnight. */
+  fromHour: number;
+  toHour: number;
+  effect: 'avoid' | 'prefer';
+  /** Plain-language description, used in reasons[]. */
+  label: string;
+}
+
 export interface SchedulerSettings {
   bufferMinutes: number;
   maxChunkMinutes: number;
@@ -103,6 +120,8 @@ export interface ScheduleInput {
   protectedBlocks: ProtectedInterval[];
   existingBlocks: ExistingBlock[];
   stats: HourStat[];
+  /** Soft preferences applied from weekly insights. */
+  hourPreferences?: HourPreference[];
   /** Off mode until this instant (FR6.3/6.4), or null. */
   offUntil: Ms | null;
   /** Only (re)place these tasks; other tasks' blocks are kept. Undefined = all tasks. */

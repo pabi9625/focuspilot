@@ -1,0 +1,59 @@
+import type { ReactNode } from 'react';
+import { Brain, Calendar, LayoutDashboard, ListChecks, Settings, Sun } from 'lucide-react';
+import { Logo } from './Logo';
+import { urls } from './extension';
+
+export type NavKey = 'today' | 'calendar' | 'dashboard' | 'tasks' | 'memory' | 'settings';
+
+const NAV: { key: NavKey; label: string; href: () => string; Icon: typeof Sun }[] = [
+  { key: 'today', label: 'Today', href: () => urls.dashboard('/today'), Icon: Sun },
+  { key: 'calendar', label: 'Calendar', href: () => urls.dashboard('/calendar'), Icon: Calendar },
+  { key: 'dashboard', label: 'Dashboard', href: () => urls.dashboard('/'), Icon: LayoutDashboard },
+  { key: 'tasks', label: 'Tasks', href: () => urls.dashboard('/tasks'), Icon: ListChecks },
+  { key: 'memory', label: 'Memory', href: () => urls.dashboard('/memory'), Icon: Brain },
+  { key: 'settings', label: 'Settings', href: urls.options, Icon: Settings },
+];
+
+/** Left nav shared by the dashboard, calendar and settings pages. Stacks above content at phone width. */
+export function AppShell({ active, children }: { active: NavKey; children: ReactNode }) {
+  return (
+    <div className="flex min-h-screen flex-wrap bg-bg text-ink">
+      <nav
+        aria-label="Main"
+        className="flex w-full flex-col gap-1 border-b border-line bg-surface px-4 py-5 sm:w-auto sm:max-w-[260px] sm:flex-[1_1_220px] sm:border-b-0 sm:border-r"
+      >
+        <div className="px-2 pb-5 pt-1">
+          <Logo />
+        </div>
+        {NAV.map(({ key, label, href, Icon }) => {
+          const current = key === active;
+          return (
+            <a
+              key={key}
+              href={href()}
+              aria-current={current ? 'page' : undefined}
+              className={
+                current
+                  ? 'flex items-center gap-2.5 rounded-input bg-primary-soft px-3 py-2.5 text-sm font-semibold text-primary-ink no-underline hover:text-primary-ink'
+                  : 'flex items-center gap-2.5 rounded-input px-3 py-2.5 text-sm font-medium text-ink-3 no-underline hover:bg-fill hover:text-ink'
+              }
+            >
+              <Icon size={16} aria-hidden="true" />
+              {label}
+            </a>
+          );
+        })}
+      </nav>
+      <main className="min-w-0 flex-[999_1_480px] p-5 sm:p-8">{children}</main>
+    </div>
+  );
+}
+
+export function PageTitle({ children, subtitle }: { children: ReactNode; subtitle?: ReactNode }) {
+  return (
+    <header className="mb-6">
+      <h1 className="m-0 font-display text-[28px] font-semibold">{children}</h1>
+      {subtitle && <p className="mt-1 text-sm text-subtle">{subtitle}</p>}
+    </header>
+  );
+}

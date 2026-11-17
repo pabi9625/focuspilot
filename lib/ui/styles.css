@@ -1,0 +1,42 @@
+/* Fonts are bundled (no remote stylesheets — strict CSP, REQUIREMENTS.md §9). */
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/space-grotesk/latin-500.css';
+@import '@fontsource/space-grotesk/latin-600.css';
+@import '@fontsource/space-grotesk/latin-700.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply m-0 bg-bg font-sans text-ink antialiased;
+  }
+  a {
+    @apply text-primary hover:text-primary-ink;
+  }
+  button {
+    font-family: inherit;
+  }
+}
+
+@layer components {
+  /* Small caps-style labels: 11–12px, 600, 0.06em, uppercase */
+  .label-caps {
+    @apply text-[11px] font-semibold uppercase tracking-caps;
+  }
+  .card {
+    @apply rounded-card border border-line bg-surface;
+  }
+  .btn-primary {
+    @apply inline-flex h-touch items-center justify-center gap-2 rounded-btn border-0 bg-primary px-4 text-sm font-semibold text-surface hover:bg-primary-ink disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-secondary {
+    @apply inline-flex h-touch items-center justify-center gap-2 rounded-btn border border-line-2 bg-surface px-4 text-sm font-medium text-ink hover:bg-fill disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .input {
+    @apply h-touch w-full rounded-btn border border-line-2 bg-surface px-3 text-sm text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary-soft;
+  }
+}

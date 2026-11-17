@@ -8,3 +8,4 @@ stats.html
 !.env.example
 supabase/.branches
 supabase/.temp
+coverage/

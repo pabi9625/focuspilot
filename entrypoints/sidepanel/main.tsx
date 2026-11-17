@@ -1,20 +1,29 @@
 import type { Session } from '@supabase/supabase-js';
 import { Send, Settings } from 'lucide-react';
-import { useProfile } from '../../lib/db/useProfile';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { KV_KEYS, PendingCheckin } from '../../lib/background/state';
+import type { CheckinStatus } from '../../lib/db/schema';
+import { idbKV } from '../../lib/local/kv';
+import { formatDayTime, formatDuration, formatTime, formatTimeRange } from '../../lib/time';
+import { answerCheckin, changeMode } from '../../lib/ui/actions';
 import { AuthGate } from '../../lib/ui/AuthGate';
+import { ChatThread } from '../../lib/ui/chat/ChatThread';
+import { useChat } from '../../lib/ui/chat/useChat';
+import { openTab, urls } from '../../lib/ui/extension';
 import { Logo } from '../../lib/ui/Logo';
 import { ModePill } from '../../lib/ui/ModeToggle';
 import { mount } from '../../lib/ui/mount';
-import { openTab, urls } from '../../lib/ui/extension';
-import { Placeholder } from '../../lib/ui/Placeholder';
+import { ProgressBar } from '../../lib/ui/PlanBits';
+import { usePlan, type PlanBlock } from '../../lib/ui/usePlan';
 
-function Header({ session }: { session: Session | null }) {
-  const { profile, saving, setMode } = useProfile(session?.user.id ?? null);
+// Design: docs/ui/source/sidepanel.dc.html (400 × full height)
+
+function Header({ mode, busy, onMode }: { mode?: 'on' | 'off'; busy?: boolean; onMode?: (m: 'on' | 'off') => void }) {
   return (
-    <header className="flex items-center justify-between border-b border-line bg-surface px-4 py-3.5">
+    <header className="flex shrink-0 items-center justify-between border-b border-line bg-surface px-4 py-3.5">
       <Logo />
       <div className="flex items-center gap-2">
-        {session && <ModePill mode={profile?.mode} disabled={saving} onChange={(m) => void setMode(m)} />}
+        {onMode && <ModePill mode={mode} disabled={busy} onChange={onMode} />}
         <button
           type="button"
           aria-label="Settings"
@@ -28,50 +37,281 @@ function Header({ session }: { session: Session | null }) {
   );
 }
 
-function SidePanel() {
+function nextCheckinAt(block: PlanBlock, intervalMinutes: number, now: number): number {
+  const step = intervalMinutes * 60_000;
+  for (let t = block.start + step; t < block.end; t += step) if (t > now) return t;
+  return block.end;
+}
+
+type CheckinButtonsProps = { disabled: boolean; onAnswer: (s: CheckinStatus) => void; onSomethingElse: () => void };
+
+function CheckinButtons({ disabled, onAnswer, onSomethingElse }: CheckinButtonsProps) {
   return (
-    <div className="flex h-screen min-w-0 flex-col bg-bg text-ink">
-      <AuthGate
-        compact
-        signIn={
-          <>
-            <Header session={null} />
-            <SignInPrompt />
-          </>
-        }
+    <div className="grid grid-cols-2 gap-2">
+      <button type="button" className="btn-primary" disabled={disabled} onClick={() => onAnswer('done')}>
+        Done / On it
+      </button>
+      <button type="button" className="btn-secondary" disabled={disabled} onClick={() => onAnswer('partial')}>
+        Partly
+      </button>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => onAnswer('not_doing')}
+        className="inline-flex h-touch items-center justify-center rounded-btn border border-warn-line bg-warn-soft px-4 text-sm font-medium text-warn-ink hover:brightness-95 disabled:opacity-60"
       >
-        {(session) => (
-          <>
-            <Header session={session} />
-            <div className="flex flex-1 flex-col gap-3.5 overflow-y-auto px-4 py-3.5">
-              <Placeholder
-                phase={1}
-                title="Chat & today's plan"
-                items={[
-                  'Current block with Done / Partly / Not doing it / Something else',
-                  'Up next',
-                  'Chat with your planning agent',
-                ]}
-              />
-            </div>
-            <form className="flex gap-2 border-t border-line bg-surface p-3" onSubmit={(e) => e.preventDefault()}>
-              <label htmlFor="fp-chat" className="sr-only">
-                Message
-              </label>
-              <input id="fp-chat" className="input" placeholder="Chat arrives in Phase 1" disabled />
-              <button
-                type="submit"
-                aria-label="Send"
-                disabled
-                className="flex h-touch w-touch shrink-0 items-center justify-center rounded-btn border-0 bg-primary text-surface disabled:opacity-60"
-              >
-                <Send size={16} aria-hidden="true" />
-              </button>
-            </form>
-          </>
-        )}
-      </AuthGate>
+        Not doing it
+      </button>
+      <button type="button" className="btn-secondary" disabled={disabled} onClick={onSomethingElse}>
+        Something else
+      </button>
     </div>
+  );
+}
+
+function SidePanelBody({ session }: { session: Session }) {
+  const plan = usePlan(session.user.id);
+  const chat = useChat(plan.repo, true);
+  const [draft, setDraft] = useState('');
+  const [checkinFor, setCheckinFor] = useState<PlanBlock | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingCheckin | null>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const tz = plan.timezone;
+
+  // A check-in clicked in a notification → show that block with all options (FR4.2, FR4.9).
+  useEffect(() => {
+    void idbKV.get(KV_KEYS.pending).then((raw) => {
+      const p = PendingCheckin.safeParse(raw);
+      if (p.success && Date.now() - p.data.at < 30 * 60_000) setPending(p.data);
+    });
+  }, [plan.blocks]);
+
+  const pendingBlock = pending ? plan.blocks.find((b) => b.id === pending.blockId && (b.status === 'planned' || b.status === 'active')) : undefined;
+  const focus = plan.current ?? pendingBlock ?? null;
+
+  const answer = async (block: PlanBlock, status: CheckinStatus, extra: { note?: string } = {}) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      // "Done / On it": mid-block it means "on it"; after the block it means done (FR4.2).
+      const effective = status === 'done' && plan.now < block.end ? 'on_it' : status;
+      const out = await answerCheckin(plan.repo, block.id, effective, extra);
+      await idbKV.delete(KV_KEYS.pending);
+      setPending(null);
+      const moved = out.replanned?.placed[0];
+      setNotice(
+        effective === 'on_it'
+          ? 'Got it — keep going.'
+          : effective === 'done'
+            ? 'Nice work — logged as done.'
+            : moved
+              ? `Moved to ${formatDayTime(moved.start, tz, Date.now(), true)}.`
+              : 'Logged.',
+      );
+      plan.refresh();
+      void chat.reload();
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const somethingElse = (block: PlanBlock) => {
+    setCheckinFor(block);
+    setDraft('');
+    input.current?.focus();
+  };
+
+  const submit = async (text: string) => {
+    const t = text.trim();
+    if (!t) return;
+    setDraft('');
+    if (checkinFor) {
+      const block = checkinFor;
+      setCheckinFor(null);
+      const context = `[Check-in for block ${block.id} “${block.title}” ${formatTimeRange(block.start, block.end, tz)}: user is doing something else]`;
+      const res = await chat.send(`${context} ${t}`);
+      // Without an AI model, still record the answer (the agent would normally parse it, FR4.3).
+      if (res.noModel) await answer(block, 'something_else', { note: t });
+    } else {
+      await chat.send(t);
+    }
+    plan.refresh();
+  };
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void submit(draft);
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      void submit(draft);
+    }
+  };
+
+  const onMode = async (m: 'on' | 'off') => {
+    setBusy(true);
+    try {
+      await changeMode(plan.repo, m);
+      plan.refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const mode = plan.profile?.mode;
+  const offUntil = plan.profile?.off_until ? Date.parse(plan.profile.off_until) : null;
+
+  return (
+    <>
+      <Header mode={mode} busy={busy || plan.loading} onMode={(m) => void onMode(m)} />
+
+      <div className="shrink-0">
+        {mode === 'off' ? (
+          <section className="card mx-4 mt-3.5 flex flex-col gap-2.5 p-4">
+            <span className="label-caps text-muted">Off</span>
+            <h2 className="m-0 font-display text-xl font-semibold">You're offline</h2>
+            <span className="text-xs text-subtle">
+              {offUntil ? `No check-ins until ${formatDayTime(offUntil, tz, plan.now)}.` : 'No check-ins until you switch back on.'}
+            </span>
+            <button type="button" className="btn-primary" disabled={busy} onClick={() => void onMode('on')}>
+              I'm back on
+            </button>
+          </section>
+        ) : focus ? (
+          <section className="card mx-4 mt-3.5 flex flex-col gap-2.5 p-4" aria-label="Current block">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-caps text-primary">
+                {plan.now < focus.end ? 'Now' : 'Just ended'} · {formatTimeRange(focus.start, focus.end, tz)}
+              </span>
+              <span className="rounded-md bg-fill px-2 py-[3px] text-xs font-medium text-muted">{focus.category}</span>
+            </div>
+            <h2 className="m-0 font-display text-xl font-semibold">{focus.title}</h2>
+            <div className="flex flex-col gap-1.5">
+              <ProgressBar value={(plan.now - focus.start) / (focus.end - focus.start)} />
+              <span className="text-xs text-subtle">
+                {plan.now < focus.end
+                  ? `${formatDuration((focus.end - plan.now) / 60_000)} left · next check-in at ${formatTime(nextCheckinAt(focus, plan.settings.checkinIntervalMinutes, plan.now), tz)}`
+                  : 'How did it go?'}
+              </span>
+            </div>
+            <div className="mt-0.5 text-sm font-medium">{plan.now < focus.end ? 'Are you on it?' : 'Did you finish?'}</div>
+            <CheckinButtons disabled={busy} onAnswer={(s) => void answer(focus, s)} onSomethingElse={() => somethingElse(focus)} />
+            {notice && (
+              <p className="m-0 text-xs text-ink-3" role="status">
+                {notice}
+              </p>
+            )}
+          </section>
+        ) : (
+          <section className="card mx-4 mt-3.5 flex flex-col gap-1.5 p-4">
+            <span className="text-xs font-semibold uppercase tracking-caps text-primary">{plan.inFreeTime ? 'Free time' : 'Now'}</span>
+            <h2 className="m-0 font-display text-xl font-semibold">
+              {plan.loading ? 'Loading…' : plan.inFreeTime ? plan.inFreeTime : 'Nothing scheduled right now'}
+            </h2>
+            {notice && (
+              <p className="m-0 text-xs text-ink-3" role="status">
+                {notice}
+              </p>
+            )}
+            {plan.error && (
+              <p role="alert" className="m-0 text-xs text-warn-ink">
+                {plan.error}
+              </p>
+            )}
+          </section>
+        )}
+
+        {plan.upNext && mode !== 'off' && (
+          <div className="mx-4 mt-2.5 flex gap-2 text-[13px] text-muted">
+            <span className="font-semibold text-ink">Up next</span>
+            <span className="truncate">
+              {formatDayTime(plan.upNext.start, tz, plan.now)} · {plan.upNext.title} (
+              {formatDuration((plan.upNext.end - plan.upNext.start) / 60_000)})
+            </span>
+          </div>
+        )}
+
+        {plan.missed.filter((b) => b.id !== focus?.id).length > 0 && mode !== 'off' && (
+          <section className="card mx-4 mt-2.5 flex flex-col gap-2 border-warn-line p-3" aria-label="Catch up">
+            <span className="text-sm font-semibold">
+              You missed {plan.missed.length} check-in{plan.missed.length === 1 ? '' : 's'}. What did you get done?
+            </span>
+            {plan.missed
+              .filter((b) => b.id !== focus?.id)
+              .map((b) => (
+                <div key={b.id} className="flex flex-col gap-1.5">
+                  <span className="text-[13px] text-ink-2">
+                    <strong>{formatTimeRange(b.start, b.end, tz)}</strong> · {b.title}
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button type="button" className="btn-secondary px-2" disabled={busy} onClick={() => void answer(b, 'done')}>
+                      Done
+                    </button>
+                    <button type="button" className="btn-secondary px-2" disabled={busy} onClick={() => void answer(b, 'partial')}>
+                      Partly
+                    </button>
+                    <button type="button" className="btn-secondary px-2" disabled={busy} onClick={() => void answer(b, 'not_doing')}>
+                      Not done
+                    </button>
+                  </div>
+                </div>
+              ))}
+          </section>
+        )}
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <ChatThread
+          messages={chat.messages}
+          timezone={tz}
+          now={plan.now}
+          sending={chat.sending}
+          needsModel={chat.needsModel}
+          onQuickReply={(t) => void submit(t)}
+        />
+      </div>
+
+      <form onSubmit={onSubmit} className="flex shrink-0 flex-col gap-2 border-t border-line bg-surface px-4 pb-4 pt-3">
+        {checkinFor && (
+          <div className="flex items-center justify-between text-xs text-muted">
+            <span>
+              What are you doing instead of <strong>{checkinFor.title}</strong>?
+            </span>
+            <button type="button" className="text-primary underline" onClick={() => setCheckinFor(null)}>
+              Cancel
+            </button>
+          </div>
+        )}
+        <div className="flex items-end gap-2">
+          <label htmlFor="fp-msg" className="sr-only">
+            Message FocusPilot
+          </label>
+          <textarea
+            id="fp-msg"
+            ref={input}
+            rows={2}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder={checkinFor ? 'e.g. doing the CA paper instead' : 'Tell me what you need to get done…'}
+            className="flex-1 resize-none rounded-xl border border-line-2 bg-bg px-3 py-2.5 text-sm text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary-soft"
+          />
+          <button
+            type="submit"
+            aria-label="Send"
+            disabled={chat.sending || !draft.trim()}
+            className="flex h-touch w-touch shrink-0 items-center justify-center rounded-xl border-0 bg-primary text-surface disabled:opacity-60"
+          >
+            <Send size={18} aria-hidden="true" />
+          </button>
+        </div>
+      </form>
+    </>
   );
 }
 
@@ -83,6 +323,24 @@ function SignInPrompt() {
       <button type="button" className="btn-primary" onClick={() => void openTab(urls.onboarding())}>
         Sign in
       </button>
+    </div>
+  );
+}
+
+function SidePanel() {
+  return (
+    <div className="flex h-screen min-w-0 flex-col bg-bg text-ink">
+      <AuthGate
+        compact
+        signIn={
+          <>
+            <Header />
+            <SignInPrompt />
+          </>
+        }
+      >
+        {(session) => <SidePanelBody session={session} />}
+      </AuthGate>
     </div>
   );
 }

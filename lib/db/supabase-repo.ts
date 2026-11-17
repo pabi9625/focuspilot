@@ -1,0 +1,181 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { z } from 'zod';
+import { getSupabase } from './client';
+import type {
+  BlockPatch,
+  NewBlock,
+  NewCheckin,
+  NewMemory,
+  NewMessage,
+  NewProtected,
+  NewRule,
+  NewTask,
+  NewUsage,
+  ProfilePatch,
+  Range,
+  Repo,
+  TaskPatch,
+} from './repo';
+import {
+  AvailabilityRuleRow,
+  CheckinRow,
+  ExternalEventRow,
+  MessageRow,
+  ProfileRow,
+  ProtectedBlockRow,
+  ScheduleBlockRow,
+  StatsHourlyRow,
+  TaskRow,
+  UserMemoryRow,
+} from './schema';
+
+type Result = { data: unknown; error: { message: string } | null };
+
+function rows<T>(schema: z.ZodType<T>, what: string, r: Result): T[] {
+  if (r.error) throw new Error(`Could not load ${what}: ${r.error.message}`);
+  return z.array(schema).parse(r.data ?? []);
+}
+
+function one<T>(schema: z.ZodType<T>, what: string, r: Result): T {
+  if (r.error) throw new Error(`Could not save ${what}: ${r.error.message}`);
+  return schema.parse(r.data);
+}
+
+function check(what: string, r: { error: { message: string } | null }): void {
+  if (r.error) throw new Error(`Could not update ${what}: ${r.error.message}`);
+}
+
+/** Repo backed by Supabase. RLS scopes every query to the signed-in user. */
+export class SupabaseRepo implements Repo {
+  constructor(private readonly db: SupabaseClient = getSupabase()) {}
+
+  async getProfile() {
+    return one(ProfileRow, 'profile', await this.db.from('profiles').select('*').single());
+  }
+  async updateProfile(patch: ProfilePatch) {
+    const { data: auth } = await this.db.auth.getUser();
+    if (!auth.user) throw new Error('Not signed in.');
+    return one(ProfileRow, 'profile', await this.db.from('profiles').update(patch).eq('user_id', auth.user.id).select('*').single());
+  }
+
+  async listTasks(status?: TaskRow['status'][]) {
+    let q = this.db.from('tasks').select('*').order('created_at');
+    if (status) q = q.in('status', status);
+    return rows(TaskRow, 'tasks', await q);
+  }
+  async getTask(id: string) {
+    const r = await this.db.from('tasks').select('*').eq('id', id).maybeSingle();
+    return r.data ? one(TaskRow, 'task', r) : null;
+  }
+  async insertTask(task: NewTask) {
+    return one(TaskRow, 'task', await this.db.from('tasks').insert(task).select('*').single());
+  }
+  async updateTask(id: string, patch: TaskPatch) {
+    return one(TaskRow, 'task', await this.db.from('tasks').update(patch).eq('id', id).select('*').single());
+  }
+
+  async listBlocks(range: Range) {
+    return rows(
+      ScheduleBlockRow,
+      'blocks',
+      await this.db.from('schedule_blocks').select('*').lt('start_at', range.to).gt('end_at', range.from).order('start_at'),
+    );
+  }
+  async getBlock(id: string) {
+    const r = await this.db.from('schedule_blocks').select('*').eq('id', id).maybeSingle();
+    return r.data ? one(ScheduleBlockRow, 'block', r) : null;
+  }
+  async insertBlocks(blocks: NewBlock[]) {
+    if (!blocks.length) return [];
+    return rows(ScheduleBlockRow, 'blocks', await this.db.from('schedule_blocks').insert(blocks).select('*'));
+  }
+  async updateBlock(id: string, patch: BlockPatch) {
+    return one(ScheduleBlockRow, 'block', await this.db.from('schedule_blocks').update(patch).eq('id', id).select('*').single());
+  }
+  async deleteBlocks(ids: string[]) {
+    if (!ids.length) return;
+    check('blocks', await this.db.from('schedule_blocks').delete().in('id', ids));
+  }
+
+  async listProtected(range: Range) {
+    const oneOff = this.db
+      .from('protected_blocks')
+      .select('*')
+      .is('rrule', null)
+      .lt('start_at', range.to)
+      .gt('end_at', range.from);
+    const recurring = this.db.from('protected_blocks').select('*').not('rrule', 'is', null);
+    const [a, b] = await Promise.all([oneOff, recurring]);
+    return [...rows(ProtectedBlockRow, 'free time', a), ...rows(ProtectedBlockRow, 'free time', b)];
+  }
+  async insertProtected(row: NewProtected) {
+    return one(ProtectedBlockRow, 'free time', await this.db.from('protected_blocks').insert(row).select('*').single());
+  }
+  async deleteProtected(id: string) {
+    check('free time', await this.db.from('protected_blocks').delete().eq('id', id));
+  }
+
+  async listRules() {
+    return rows(AvailabilityRuleRow, 'hours', await this.db.from('availability_rules').select('*').order('weekday'));
+  }
+  async replaceRules(kinds: AvailabilityRuleRow['kind'][], newRows: NewRule[]) {
+    if (kinds.length) check('hours', await this.db.from('availability_rules').delete().in('kind', kinds));
+    if (newRows.length) check('hours', await this.db.from('availability_rules').insert(newRows));
+    return this.listRules();
+  }
+
+  async listExternalEvents(range: Range) {
+    return rows(
+      ExternalEventRow,
+      'events',
+      await this.db.from('external_events').select('*').lt('start_at', range.to).gt('end_at', range.from),
+    );
+  }
+
+  async listCheckins(blockIds: string[]) {
+    if (!blockIds.length) return [];
+    return rows(CheckinRow, 'check-ins', await this.db.from('checkins').select('*').in('block_id', blockIds));
+  }
+  async upsertCheckin(row: NewCheckin) {
+    return one(
+      CheckinRow,
+      'check-in',
+      await this.db.from('checkins').upsert(row, { onConflict: 'block_id,slot_at' }).select('*').single(),
+    );
+  }
+
+  async listMemory() {
+    return rows(UserMemoryRow, 'memory', await this.db.from('user_memory').select('*').order('created_at'));
+  }
+  async insertMemory(row: NewMemory) {
+    return one(UserMemoryRow, 'memory', await this.db.from('user_memory').insert(row).select('*').single());
+  }
+  async deleteMemory(id: string) {
+    const r = await this.db.from('user_memory').delete().eq('id', id).select('id');
+    check('memory', r);
+    return (r.data ?? []).length > 0;
+  }
+
+  async listStats() {
+    return rows(StatsHourlyRow, 'stats', await this.db.from('stats_hourly').select('*'));
+  }
+
+  async insertMessage(row: NewMessage) {
+    return one(MessageRow, 'message', await this.db.from('messages').insert(row).select('*').single());
+  }
+  async listRecentMessages(limit: number) {
+    const list = rows(
+      MessageRow,
+      'messages',
+      await this.db.from('messages').select('*').order('created_at', { ascending: false }).limit(limit),
+    );
+    return list.reverse();
+  }
+  async deleteMessagesBefore(iso: string) {
+    check('messages', await this.db.from('messages').delete().lt('created_at', iso));
+  }
+
+  async insertUsage(row: NewUsage) {
+    check('usage', await this.db.from('llm_usage').insert(row));
+  }
+}

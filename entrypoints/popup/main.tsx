@@ -1,62 +1,115 @@
 import type { Session } from '@supabase/supabase-js';
-import { LayoutDashboard, MessageSquare } from 'lucide-react';
-import { useProfile } from '../../lib/db/useProfile';
+import { useState } from 'react';
+import { formatDayTime, formatDuration, formatTimeRange } from '../../lib/time';
+import { changeMode } from '../../lib/ui/actions';
 import { AuthGate } from '../../lib/ui/AuthGate';
+import { openSidePanel, openTab, urls } from '../../lib/ui/extension';
 import { Logo } from '../../lib/ui/Logo';
 import { ModeSegmented } from '../../lib/ui/ModeToggle';
 import { mount } from '../../lib/ui/mount';
-import { openSidePanel, openTab, urls } from '../../lib/ui/extension';
+import { LaterList, ProgressBar } from '../../lib/ui/PlanBits';
+import { usePlan } from '../../lib/ui/usePlan';
 
+// Design: docs/ui/source/popup.dc.html (360 × 540)
 function PopupBody({ session }: { session: Session }) {
-  const { profile, saving, error, setMode } = useProfile(session.user.id);
+  const plan = usePlan(session.user.id);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const tz = plan.timezone;
+  const mode = plan.profile?.mode;
+
+  const onMode = async (m: 'on' | 'off') => {
+    setSaving(true);
+    setError(null);
+    try {
+      await changeMode(plan.repo, m);
+      plan.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const c = plan.current;
+  const offUntil = plan.profile?.off_until ? Date.parse(plan.profile.off_until) : null;
+
   return (
     <>
       <div className="flex items-center justify-between">
         <Logo size={24} textClassName="text-base" />
-        <ModeSegmented mode={profile?.mode} disabled={saving} onChange={(m) => void setMode(m)} />
+        <ModeSegmented mode={mode} disabled={saving || plan.loading} onChange={(m) => void onMode(m)} />
       </div>
-      {error && (
+      {(error ?? plan.error) && (
         <p role="alert" className="m-0 text-xs text-warn-ink">
-          {error}
+          {error ?? plan.error}
         </p>
       )}
 
       <div className="flex flex-col gap-2 rounded-xl bg-primary-soft p-3.5">
-        <span className="label-caps text-primary-ink">Now</span>
-        <span className="font-display text-lg font-semibold">Nothing scheduled yet</span>
-        <span className="text-xs text-ink-3">Plan your week in chat to see your current block here.</span>
+        {mode === 'off' ? (
+          <>
+            <span className="label-caps text-primary-ink">Off</span>
+            <span className="font-display text-lg font-semibold">You're offline</span>
+            <span className="text-xs text-ink-3">
+              {offUntil ? `Check-ins resume ${formatDayTime(offUntil, tz, plan.now)}.` : 'Switch on when you are back.'}
+            </span>
+          </>
+        ) : c ? (
+          <>
+            <span className="label-caps text-primary-ink">Now · {formatTimeRange(c.start, c.end, tz)}</span>
+            <span className="font-display text-lg font-semibold">{c.title}</span>
+            <ProgressBar value={(plan.now - c.start) / (c.end - c.start)} track="bg-partly" />
+            <span className="text-xs text-ink-3">{formatDuration((c.end - plan.now) / 60_000)} left</span>
+          </>
+        ) : plan.inFreeTime ? (
+          <>
+            <span className="label-caps text-free-ink">Free time</span>
+            <span className="font-display text-lg font-semibold">{plan.inFreeTime}</span>
+            <span className="text-xs text-ink-3">No check-ins until it ends.</span>
+          </>
+        ) : (
+          <>
+            <span className="label-caps text-primary-ink">Now</span>
+            <span className="font-display text-lg font-semibold">{plan.loading ? 'Loading…' : 'Nothing scheduled right now'}</span>
+            <span className="text-xs text-ink-3">
+              {plan.upNext
+                ? `Next: ${plan.upNext.title} at ${formatDayTime(plan.upNext.start, tz, plan.now)}`
+                : 'Plan your week in chat to see your blocks here.'}
+            </span>
+          </>
+        )}
       </div>
 
       <div className="flex flex-col gap-1">
         <span className="mb-1 text-xs font-semibold text-muted">Later today</span>
-        <span className="text-sm text-subtle">No blocks yet.</span>
+        <LaterList items={plan.laterToday.slice(0, 4)} timezone={tz} />
       </div>
 
-      <div className="mt-auto grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={() => void openSidePanel().then(() => window.close())}
-        >
-          <MessageSquare size={16} aria-hidden="true" />
+      <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-col gap-0.5 rounded-btn border border-line p-3">
+          <span className="font-display text-[22px] font-semibold">
+            {plan.stats ? `${plan.stats.blocksDone} / ${plan.stats.blocksPlanned}` : '–'}
+          </span>
+          <span className="text-xs text-subtle">blocks done</span>
+        </div>
+        <div className="flex flex-col gap-0.5 rounded-btn border border-line p-3">
+          <span className="font-display text-[22px] font-semibold">
+            {plan.stats ? formatDuration(plan.stats.focusMinutesDone) : '–'}
+          </span>
+          <span className="text-xs text-subtle">focused today</span>
+        </div>
+      </div>
+
+      <div className="mt-auto flex gap-2">
+        <button type="button" className="btn-primary flex-1" onClick={() => void openSidePanel().then(() => window.close())}>
           Open chat
         </button>
-        <button type="button" className="btn-secondary" onClick={() => void openTab(urls.dashboard('/'))}>
-          <LayoutDashboard size={16} aria-hidden="true" />
+        <button type="button" className="btn-secondary flex-1" onClick={() => void openTab(urls.dashboard('/'))}>
           Dashboard
         </button>
       </div>
     </>
-  );
-}
-
-function Popup() {
-  return (
-    <div className="box-border flex h-[540px] w-[360px] flex-col gap-3.5 bg-surface p-4 text-ink">
-      <AuthGate compact signIn={<SignedOut />}>
-        {(session) => <PopupBody session={session} />}
-      </AuthGate>
-    </div>
   );
 }
 
@@ -72,6 +125,16 @@ function SignedOut() {
         </button>
       </div>
     </>
+  );
+}
+
+function Popup() {
+  return (
+    <div className="box-border flex h-[540px] w-[360px] flex-col gap-3.5 bg-surface p-4 text-ink">
+      <AuthGate compact signIn={<SignedOut />}>
+        {(session) => <PopupBody session={session} />}
+      </AuthGate>
+    </div>
   );
 }
 

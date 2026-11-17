@@ -6,11 +6,13 @@ const uuid = z.uuid();
 const ts = z.string(); // timestamptz, ISO string from PostgREST
 const tsNullable = ts.nullable();
 
+
 export const ProfileRow = z.object({
   user_id: uuid,
   display_name: z.string().nullable(),
   timezone: z.string(),
   mode: z.enum(['on', 'off']),
+  off_until: tsNullable.default(null),
   settings: z.record(z.string(), z.unknown()),
   created_at: ts,
 });
@@ -69,6 +71,7 @@ export const ScheduleBlockRow = z.object({
   status: BlockStatus,
   google_event_id: z.string().nullable(),
   created_by: z.enum(['ai', 'user']),
+  reasons: z.array(z.string()).default([]),
 });
 export type ScheduleBlockRow = z.infer<typeof ScheduleBlockRow>;
 
@@ -93,6 +96,9 @@ export const AvailabilityRuleRow = z.object({
 });
 export type AvailabilityRuleRow = z.infer<typeof AvailabilityRuleRow>;
 
+export const CheckinStatus = z.enum(['on_it', 'done', 'partial', 'not_doing', 'something_else', 'no_response']);
+export type CheckinStatus = z.infer<typeof CheckinStatus>;
+
 export const CheckinRow = z.object({
   id: uuid,
   user_id: uuid,
@@ -100,9 +106,10 @@ export const CheckinRow = z.object({
   slot_at: ts,
   asked_at: tsNullable,
   answered_at: tsNullable,
-  status: z.string().nullable(),
+  status: CheckinStatus.nullable(),
   note: z.string().nullable(),
   actual_minutes: z.number().int().nonnegative().nullable(),
+  followup_at: tsNullable.default(null),
 });
 export type CheckinRow = z.infer<typeof CheckinRow>;
 

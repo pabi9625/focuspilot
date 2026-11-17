@@ -24,7 +24,7 @@ The full spec is in `REQUIREMENTS.md` (v2: extension + Supabase + BYOK multi-pro
 ## Commands
 - Dev (auto-reload extension): `npm run dev`
 - Build: `npm run build` → load `.output/chrome-mv3` via chrome://extensions → Developer mode → Load unpacked
-- Tests: `npm test`
+- Tests: `npm test` (DB tests skip if local Supabase is down) · `npm run test:rls` (all tests, needs `npx supabase start`) · `npm run test:coverage`
 - DB migrations: `supabase db push`
 
 ## Code style

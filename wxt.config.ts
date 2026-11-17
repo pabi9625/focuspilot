@@ -1,5 +1,6 @@
 import { defineConfig } from 'wxt';
 import extensionKey from './extension-key.json';
+import { OPTIONAL_HOST_PERMISSIONS, PROVIDER_HOST_PERMISSIONS } from './lib/llm/hosts';
 
 // See REQUIREMENTS.md §2, §9 (minimal permissions, strict CSP, no remote code).
 export default defineConfig({
@@ -12,8 +13,9 @@ export default defineConfig({
     // and the Supabase redirect allow-list). See extension-key.json for the resulting ID.
     key: extensionKey.key,
     permissions: ['storage', 'alarms', 'notifications', 'sidePanel', 'identity'],
-    // AI provider domains are added in Phase 1 (FR-AI6).
-    host_permissions: [],
+    // Known AI provider APIs (FR-AI6). Custom base URLs are requested at runtime.
+    host_permissions: PROVIDER_HOST_PERMISSIONS,
+    optional_host_permissions: OPTIONAL_HOST_PERMISSIONS,
     content_security_policy: {
       extension_pages: "script-src 'self'; object-src 'self'; base-uri 'self'; form-action 'none'",
     },

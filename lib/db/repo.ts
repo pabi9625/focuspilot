@@ -1,0 +1,76 @@
+import type {
+  AvailabilityRuleRow,
+  CheckinRow,
+  ExternalEventRow,
+  MessageRow,
+  ProfileRow,
+  ProtectedBlockRow,
+  ScheduleBlockRow,
+  StatsHourlyRow,
+  TaskRow,
+  UserMemoryRow,
+} from './schema';
+
+/** ISO range; rows overlapping [from, to) are returned. */
+export type Range = { from: string; to: string };
+
+type Owned = 'id' | 'user_id';
+export type NewTask = Omit<TaskRow, Owned | 'created_at' | 'status'> & { status?: TaskRow['status'] };
+export type NewBlock = Omit<ScheduleBlockRow, Owned> & { id?: string };
+export type NewProtected = Omit<ProtectedBlockRow, Owned>;
+export type NewRule = Omit<AvailabilityRuleRow, Owned>;
+export type NewCheckin = Omit<CheckinRow, Owned> & { id?: string };
+export type NewMemory = Pick<UserMemoryRow, 'category' | 'fact'>;
+export type NewMessage = Pick<MessageRow, 'role' | 'content' | 'tool_calls'>;
+export type NewUsage = { provider: string; model: string; prompt_tokens: number; completion_tokens: number };
+
+export type ProfilePatch = Partial<Pick<ProfileRow, 'display_name' | 'timezone' | 'mode' | 'off_until' | 'settings'>>;
+export type TaskPatch = Partial<Omit<TaskRow, Owned | 'created_at'>>;
+export type BlockPatch = Partial<Omit<ScheduleBlockRow, Owned>>;
+
+/**
+ * All data access for planning, agent tools and check-ins. Every query is scoped to the signed-in
+ * user by RLS (Supabase) — implementations never take a user id from the caller.
+ */
+export interface Repo {
+  getProfile(): Promise<ProfileRow>;
+  updateProfile(patch: ProfilePatch): Promise<ProfileRow>;
+
+  listTasks(status?: TaskRow['status'][]): Promise<TaskRow[]>;
+  getTask(id: string): Promise<TaskRow | null>;
+  insertTask(task: NewTask): Promise<TaskRow>;
+  updateTask(id: string, patch: TaskPatch): Promise<TaskRow>;
+
+  listBlocks(range: Range): Promise<ScheduleBlockRow[]>;
+  getBlock(id: string): Promise<ScheduleBlockRow | null>;
+  insertBlocks(blocks: NewBlock[]): Promise<ScheduleBlockRow[]>;
+  updateBlock(id: string, patch: BlockPatch): Promise<ScheduleBlockRow>;
+  deleteBlocks(ids: string[]): Promise<void>;
+
+  /** One-off blocks overlapping the range, plus every recurring block. */
+  listProtected(range: Range): Promise<ProtectedBlockRow[]>;
+  insertProtected(row: NewProtected): Promise<ProtectedBlockRow>;
+  deleteProtected(id: string): Promise<void>;
+
+  listRules(): Promise<AvailabilityRuleRow[]>;
+  /** Replace all rules of the given kinds with `rows`. */
+  replaceRules(kinds: AvailabilityRuleRow['kind'][], rows: NewRule[]): Promise<AvailabilityRuleRow[]>;
+
+  listExternalEvents(range: Range): Promise<ExternalEventRow[]>;
+
+  listCheckins(blockIds: string[]): Promise<CheckinRow[]>;
+  /** Insert or update by (block_id, slot_at) — idempotent. */
+  upsertCheckin(row: NewCheckin): Promise<CheckinRow>;
+
+  listMemory(): Promise<UserMemoryRow[]>;
+  insertMemory(row: NewMemory): Promise<UserMemoryRow>;
+  deleteMemory(id: string): Promise<boolean>;
+
+  listStats(): Promise<StatsHourlyRow[]>;
+
+  insertMessage(row: NewMessage): Promise<MessageRow>;
+  listRecentMessages(limit: number): Promise<MessageRow[]>;
+  deleteMessagesBefore(iso: string): Promise<void>;
+
+  insertUsage(row: NewUsage): Promise<void>;
+}

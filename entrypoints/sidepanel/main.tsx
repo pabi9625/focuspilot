@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
-import { Send, Settings } from 'lucide-react';
+import { ChevronDown, ChevronsDownUp, ChevronsUpDown, Send, Settings } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { KV_KEYS, PendingCheckin } from '../../lib/background/state';
 import type { CheckinStatus } from '../../lib/db/schema';
@@ -18,12 +18,35 @@ import { usePlan, type PlanBlock } from '../../lib/ui/usePlan';
 
 // Design: docs/ui/source/sidepanel.dc.html (400 × full height)
 
-function Header({ mode, busy, onMode }: { mode?: 'on' | 'off'; busy?: boolean; onMode?: (m: 'on' | 'off') => void }) {
+type HeaderProps = {
+  mode?: 'on' | 'off';
+  busy?: boolean;
+  onMode?: (m: 'on' | 'off') => void;
+  /** Collapse / expand the Now + Up next area. */
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
+};
+
+function Header({ mode, busy, onMode, collapsed, onToggleCollapsed }: HeaderProps) {
+  const Toggle = collapsed ? ChevronsUpDown : ChevronsDownUp;
   return (
     <header className="flex shrink-0 items-center justify-between border-b border-line bg-surface px-4 py-3.5">
       <Logo />
       <div className="flex items-center gap-2">
         {onMode && <ModePill mode={mode} disabled={busy} onChange={onMode} />}
+        {onToggleCollapsed && (
+          <button
+            type="button"
+            aria-label={collapsed ? 'Show current and next block' : 'Hide current and next block'}
+            aria-expanded={!collapsed}
+            aria-controls="fp-now-area"
+            title={collapsed ? 'Show plan' : 'Hide plan'}
+            onClick={onToggleCollapsed}
+            className="flex h-8 w-8 items-center justify-center rounded-input border border-line bg-surface hover:bg-fill"
+          >
+            <Toggle size={16} className="text-subtle" aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
           aria-label="Settings"
@@ -35,6 +58,23 @@ function Header({ mode, busy, onMode }: { mode?: 'on' | 'off'; busy?: boolean; o
       </div>
     </header>
   );
+}
+
+/** Per-device UI preference (not data): whether the top area is collapsed. */
+const COLLAPSED_KEY = 'focuspilot.sidepanel.collapsed';
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function writeCollapsed(v: boolean) {
+  try {
+    localStorage.setItem(COLLAPSED_KEY, v ? '1' : '0');
+  } catch {
+    // storage unavailable — keep it for this session only
+  }
 }
 
 function nextCheckinAt(block: PlanBlock, intervalMinutes: number, now: number): number {
@@ -77,6 +117,16 @@ function SidePanelBody({ session }: { session: Session }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingCheckin | null>(null);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const toggleCollapsed = () =>
+    setCollapsed((c) => {
+      writeCollapsed(!c);
+      return !c;
+    });
+  // Opened from a check-in notification → show the check-in buttons even if the area was hidden.
+  useEffect(() => {
+    if (pending) setCollapsed(false);
+  }, [pending]);
   const input = useRef<HTMLTextAreaElement>(null);
   const tz = plan.timezone;
 
@@ -168,9 +218,24 @@ function SidePanelBody({ session }: { session: Session }) {
 
   return (
     <>
-      <Header mode={mode} busy={busy || plan.loading} onMode={(m) => void onMode(m)} />
+      <Header mode={mode} busy={busy || plan.loading} onMode={(m) => void onMode(m)} collapsed={collapsed} onToggleCollapsed={toggleCollapsed} />
 
-      <div className="shrink-0 border-b border-line pb-3">
+      {collapsed && (
+        <CollapsedBar
+          label={mode === 'off' ? 'Off' : focus ? (plan.now < focus.end ? 'Now' : 'Just ended') : plan.inFreeTime ? 'Free time' : plan.upNext ? 'Up next' : 'Now'}
+          text={
+            mode === 'off'
+              ? "You're offline"
+              : focus
+                ? `${focus.title} · ${formatTimeRange(focus.start, focus.end, tz)}`
+                : plan.inFreeTime || (plan.upNext ? `${formatDayTime(plan.upNext.start, tz, plan.now)} · ${plan.upNext.title}` : 'Nothing scheduled')
+          }
+          attention={mode !== 'off' && !!focus}
+          onExpand={toggleCollapsed}
+        />
+      )}
+
+      <div id="fp-now-area" hidden={collapsed} className="shrink-0 border-b border-line pb-3">
         {mode === 'off' ? (
           <section className="card mx-4 mt-3.5 flex flex-col gap-2.5 p-4">
             <span className="label-caps text-muted">Off</span>
@@ -315,6 +380,24 @@ function SidePanelBody({ session }: { session: Session }) {
         </div>
       </form>
     </>
+  );
+}
+
+/** One-line summary shown when the top area is hidden. Highlighted while a block is running. */
+function CollapsedBar({ label, text, attention, onExpand }: { label: string; text: string; attention: boolean; onExpand: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onExpand}
+      aria-controls="fp-now-area"
+      aria-expanded={false}
+      className={`flex shrink-0 items-center gap-2.5 border-b px-4 py-2.5 text-left ${attention ? 'border-partly bg-primary-soft' : 'border-line bg-surface'} hover:bg-fill`}
+    >
+      <span className={`shrink-0 text-[11px] font-semibold uppercase tracking-caps ${attention ? 'text-primary' : 'text-subtle'}`}>{label}</span>
+      <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{text}</span>
+      {attention && <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary">Check in</span>}
+      <ChevronDown size={16} className="shrink-0 text-subtle" aria-hidden="true" />
+    </button>
   );
 }
 

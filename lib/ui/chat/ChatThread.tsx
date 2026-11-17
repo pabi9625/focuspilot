@@ -1,22 +1,55 @@
 import { useEffect, useRef } from 'react';
 import type { ChangeItem } from '../../agent/tools';
-import { formatDay, formatDuration, formatTime, formatTimeRange, localDateKey, localDateOf, parseDateTime } from '../../time';
+import { formatDay, formatDuration, formatTime, formatTimeRange, parseDateTime } from '../../time';
 import { openTab, urls } from '../extension';
 import { Dot } from '../PlanBits';
 import { displayText, type ChatMessage } from './useChat';
 
-function ChangeRow({ item, tz, now }: { item: ChangeItem; tz: string; now: number }) {
+/** One planned change: dot · fixed time column · title (wraps to 2 lines) · duration. */
+function ChangeRow({ item, tz }: { item: ChangeItem; tz: string }) {
   const start = parseDateTime(item.start, tz).ms;
   const end = parseDateTime(item.end, tz).ms;
-  const sameDay = localDateKey(localDateOf(start, tz)) === localDateKey(localDateOf(now, tz));
-  const when = sameDay ? formatTimeRange(start, end, tz) : `${formatDay(start, tz, now)} ${formatTime(start, tz)}`;
-  const title = sameDay || item.kind === 'free' ? item.title : `${item.title} (${formatDuration((end - start) / 60_000)})`;
   return (
-    <li className="flex items-center gap-2 text-[13px]">
-      <Dot kind={item.kind} />
-      <span className="font-semibold">{when}</span>
-      <span className="truncate text-muted">{title}</span>
+    <li className="grid grid-cols-[8px_68px_minmax(0,1fr)_auto] items-start gap-x-2.5 py-1.5" title={`${formatTimeRange(start, end, tz)} · ${item.title}`}>
+      <span className="flex pt-[6px]">
+        <Dot kind={item.kind} />
+      </span>
+      <span className="whitespace-nowrap text-[13px] font-semibold tabular-nums text-ink">{formatTime(start, tz)}</span>
+      <span className="line-clamp-2 break-words text-[13px] leading-snug text-ink-2">{item.title}</span>
+      <span className="whitespace-nowrap pt-px text-xs tabular-nums text-subtle">{formatDuration((end - start) / 60_000)}</span>
     </li>
+  );
+}
+
+/** Full-width plan card under the reply, grouped by day ("Today", "Tomorrow", "Thu 19 Nov"). */
+function ChangeList({ items, tz, now }: { items: ChangeItem[]; tz: string; now: number }) {
+  const groups: { day: string; items: ChangeItem[] }[] = [];
+  for (const item of items) {
+    const day = formatDay(parseDateTime(item.start, tz).ms, tz, now);
+    const last = groups[groups.length - 1];
+    if (last && last.day === day) last.items.push(item);
+    else groups.push({ day, items: [item] });
+  }
+  const total = items.reduce((m, c) => m + (parseDateTime(c.end, tz).ms - parseDateTime(c.start, tz).ms) / 60_000, 0);
+  return (
+    <section aria-label="Plan changes" className="flex flex-col self-stretch overflow-hidden rounded-btn border border-line bg-surface">
+      <div className="flex items-center justify-between border-b border-divider bg-fill px-3.5 py-2">
+        <span className="text-xs font-semibold text-ink-3">
+          {items.length} block{items.length === 1 ? '' : 's'} planned
+        </span>
+        <span className="text-xs tabular-nums text-subtle">{formatDuration(total)} total</span>
+      </div>
+      {groups.map((g, gi) => (
+        <div key={`${g.day}-${gi}`} className="border-b border-divider px-3.5 pb-1.5 pt-2.5 last:border-b-0">
+          <span className="text-[11px] font-semibold uppercase tracking-caps text-subtle">{g.day}</span>
+          <ul className="m-0 list-none p-0">
+            {g.items.map((c, i) => (
+              <ChangeRow key={`${c.start}-${i}`} item={c} tz={tz} />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -69,16 +102,9 @@ export function ChatThread({ messages, timezone, now, onQuickReply, sending, nee
                 {displayText(m.text)}
               </div>
             ) : (
-              <div className="flex max-w-[88%] flex-col gap-2.5 self-start rounded-[14px_14px_14px_4px] border border-line bg-surface px-3.5 py-3 text-sm leading-[1.45]">
+              <div className="flex min-w-0 max-w-[88%] flex-col gap-2.5 self-start rounded-[14px_14px_14px_4px] border border-line bg-surface px-3.5 py-3 text-sm leading-[1.45]">
                 {m.text && <span className="whitespace-pre-wrap">{m.text}</span>}
                 {m.pending && !m.text && <span className="text-subtle">Thinking…</span>}
-                {m.changes.length > 0 && (
-                  <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-                    {m.changes.map((c, i) => (
-                      <ChangeRow key={`${c.start}-${i}`} item={c} tz={timezone} now={now} />
-                    ))}
-                  </ul>
-                )}
                 {m.error && (
                   <span role="alert" className="text-warn-ink">
                     {m.error}
@@ -94,6 +120,7 @@ export function ChatThread({ messages, timezone, now, onQuickReply, sending, nee
                 )}
               </div>
             )}
+            {m.role === 'assistant' && m.changes.length > 0 && <ChangeList items={m.changes} tz={timezone} now={now} />}
             {m.id === lastAssistant?.id && !m.pending && m.suggestions.length > 0 && (
               <div className="flex flex-wrap gap-2 self-start">
                 {m.suggestions.map((s) => (

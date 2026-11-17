@@ -170,7 +170,7 @@ function SidePanelBody({ session }: { session: Session }) {
     <>
       <Header mode={mode} busy={busy || plan.loading} onMode={(m) => void onMode(m)} />
 
-      <div className="shrink-0">
+      <div className="shrink-0 border-b border-line pb-3">
         {mode === 'off' ? (
           <section className="card mx-4 mt-3.5 flex flex-col gap-2.5 p-4">
             <span className="label-caps text-muted">Off</span>
@@ -227,13 +227,16 @@ function SidePanelBody({ session }: { session: Session }) {
         )}
 
         {plan.upNext && mode !== 'off' && (
-          <div className="mx-4 mt-2.5 flex gap-2 text-[13px] text-muted">
-            <span className="font-semibold text-ink">Up next</span>
-            <span className="truncate">
-              {formatDayTime(plan.upNext.start, tz, plan.now)} · {plan.upNext.title} (
-              {formatDuration((plan.upNext.end - plan.upNext.start) / 60_000)})
-            </span>
-          </div>
+          <section aria-label="Up next" className="mx-4 mt-2.5 flex items-start gap-3 rounded-btn border border-line bg-surface px-3.5 py-2.5">
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-[11px] font-semibold uppercase tracking-caps text-subtle">Up next</span>
+              <span className="line-clamp-2 break-words text-sm font-semibold leading-snug text-ink">{plan.upNext.title}</span>
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-0.5 pt-[18px] text-right">
+              <span className="whitespace-nowrap text-[13px] font-medium tabular-nums text-ink-2">{formatDayTime(plan.upNext.start, tz, plan.now)}</span>
+              <span className="whitespace-nowrap text-xs text-subtle">{formatDuration((plan.upNext.end - plan.upNext.start) / 60_000)}</span>
+            </div>
+          </section>
         )}
 
         {plan.missed.filter((b) => b.id !== focus?.id).length > 0 && mode !== 'off' && (

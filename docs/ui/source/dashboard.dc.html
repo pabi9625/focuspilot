@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FocusPilot dashboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#15171A;background:#F7F7F5}
+a{color:#2F5BEA}a:hover{color:#1E3FAF}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 1180px; background: #F7F7F5; display: flex; flex-wrap: wrap; font-family: Inter, system-ui, sans-serif; color: #15171A">
+
+  <nav aria-label="Main" style="flex: 1 1 220px; max-width: 260px; box-sizing: border-box; padding: 20px 16px; background: #FFFFFF; border-right: 1px solid #E6E6E1; display: flex; flex-direction: column; gap: 4px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#2F5BEA"></rect><path d="M8 18l5-9 3 6 2-3 3 6" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 700; font-size: 17px">FocusPilot</span>
+    </div>
+    <a href="#" style="display: block; padding: 10px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #3D4250; text-decoration: none">Today</a>
+    <a href="#" aria-current="page" style="display: block; padding: 10px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; color: #1E3FAF; background: #EEF2FE; text-decoration: none">Dashboard</a>
+    <a href="#" style="display: block; padding: 10px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #3D4250; text-decoration: none">Tasks</a>
+    <a href="#" style="display: block; padding: 10px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #3D4250; text-decoration: none">Memory</a>
+    <a href="Settings.dc.html" style="display: block; padding: 10px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #3D4250; text-decoration: none">Settings</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 32px 40px">
+    <div style="max-width: 1100px; display: flex; flex-direction: column; gap: 20px">
+
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 28px; font-weight: 600">This week</h1>
+          <span style="font-size: 14px; color: #5F6368">Mon 10 – Sun 16 Nov · sample data</span>
+        </div>
+        <div role="group" aria-label="Period" style="display: flex; padding: 3px; background: #EDEDE9; border-radius: 10px">
+          <button aria-pressed="true" style="height: 34px; padding: 0 16px; border-radius: 8px; border: none; background: #FFFFFF; font-size: 13px; font-weight: 600; color: #15171A; cursor: pointer">Week</button>
+          <button aria-pressed="false" style="height: 34px; padding: 0 16px; border-radius: 8px; border: none; background: transparent; font-size: 13px; font-weight: 500; color: #4A4F57; cursor: pointer">Month</button>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px">
+        <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
+          <div style="background: #FFFFFF; border: 1px solid #E6E6E1; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 13px; color: #5F6368">{{k.label}}</span>
+            <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 30px; font-weight: 600">{{k.value}}</span>
+            <span style="font-size: 12px; color: {{k.noteColor}}">{{k.note}}</span>
+          </div>
+        </sc-for>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px">
+
+        <section style="background: #FFFFFF; border: 1px solid #E6E6E1; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600">Planned vs done (hours)</h2>
+            <div style="display: flex; gap: 14px; font-size: 12px; color: #4A4F57">
+              <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #C9CCD1"></span>Planned</span>
+              <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #2F5BEA"></span>Done</span>
+            </div>
+          </div>
+          <div style="height: 180px; display: flex; align-items: flex-end; gap: 10px; padding-top: 8px; border-bottom: 1px solid #E6E6E1">
+            <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+              <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px">
+                <div style="display: flex; align-items: flex-end; gap: 3px; height: 150px">
+                  <div style="width: 12px; border-radius: 3px 3px 0 0; background: #C9CCD1; height: {{d.planH}}"></div>
+                  <div style="width: 12px; border-radius: 3px 3px 0 0; background: #2F5BEA; height: {{d.doneH}}"></div>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display: flex; gap: 10px; margin-top: -6px">
+            <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+              <span style="flex: 1; text-align: center; font-size: 12px; color: #5F6368">{{d.label}}</span>
+            </sc-for>
+          </div>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E6E6E1; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: center">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600">Best hours to focus</h2>
+            <span style="font-size: 12px; color: #5F6368">completion rate</span>
+          </div>
+          <div style="display: flex; gap: 6px; padding-left: 40px">
+            <sc-for list="{{hours}}" as="h" hint-placeholder-count="9">
+              <span style="flex: 1; text-align: center; font-size: 11px; color: #5F6368">{{h}}</span>
+            </sc-for>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <sc-for list="{{heat}}" as="row" hint-placeholder-count="7">
+              <div style="display: flex; align-items: center; gap: 6px">
+                <span style="width: 34px; font-size: 12px; color: #4A4F57">{{row.day}}</span>
+                <sc-for list="{{row.cells}}" as="c" hint-placeholder-count="9">
+                  <div title="{{c.tip}}" style="flex: 1; height: 22px; border-radius: 4px; background: {{c.bg}}"></div>
+                </sc-for>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5F6368; padding-left: 40px">
+            <span>0%</span>
+            <div style="width: 120px; height: 8px; border-radius: 999px; background: linear-gradient(90deg, #F1F1EE, #2F5BEA)"></div>
+            <span>100%</span>
+            <span style="margin-left: auto; color: #6B7079">Grey = off time</span>
+          </div>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E6E6E1; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Completion by category</h2>
+          <sc-for list="{{cats}}" as="c" hint-placeholder-count="4">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <div style="display: flex; justify-content: space-between; font-size: 13px">
+                <span style="font-weight: 500">{{c.name}}</span>
+                <span style="color: #4A4F57">{{c.pct}} · {{c.hours}}</span>
+              </div>
+              <div style="height: 8px; border-radius: 999px; background: #EDEDE9; overflow: hidden"><div style="height: 8px; border-radius: 999px; background: #2F5BEA; width: {{c.pct}}"></div></div>
+            </div>
+          </sc-for>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E6E6E1; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: center">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600">AI insights</h2>
+            <span style="font-size: 12px; color: #5F6368">Generated Sun 16 Nov</span>
+          </div>
+          <sc-for list="{{insights}}" as="i" hint-placeholder-count="4">
+            <div style="display: flex; gap: 10px; align-items: flex-start">
+              <span style="flex: none; width: 22px; height: 22px; border-radius: 6px; background: {{i.bg}}; color: {{i.fg}}; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{i.mark}}</span>
+              <span style="font-size: 14px; line-height: 1.5; color: #2A2E35">{{i.text}}</span>
+            </div>
+          </sc-for>
+          <button style="align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #C9D4FA; background: #EEF2FE; color: #1E3FAF; font-size: 13px; font-weight: 600; cursor: pointer">Apply suggestions to next week</button>
+        </section>
+      </div>
+
+      <section style="background: #FFFFFF; border: 1px solid #E6E6E1; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600">Today</h2>
+        <sc-for list="{{today}}" as="t" hint-placeholder-count="6">
+          <div style="display: flex; align-items: center; gap: 14px; padding: 8px 0; border-bottom: 1px solid #EFEFEB; flex-wrap: wrap">
+            <span style="width: 120px; font-size: 13px; font-weight: 600">{{t.time}}</span>
+            <span style="flex: 1; min-width: 160px; font-size: 14px; color: #2A2E35">{{t.title}}</span>
+            <span style="font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: {{t.bg}}; color: {{t.fg}}">{{t.status}}</span>
+          </div>
+        </sc-for>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var plan = [6, 6.5, 5, 7, 6, 3, 2];
+    var done = [5, 5.5, 3, 6, 4.5, 2.5, 1.5];
+    var labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    var days = labels.map(function (l, i) {
+      return { label: l, planH: Math.round(plan[i] / 7 * 150) + 'px', doneH: Math.round(done[i] / 7 * 150) + 'px' };
+    });
+    var hours = ['6', '8', '10', '12', '14', '16', '18', '20', '22'];
+    var grid = [
+      [0.9, 0.85, 0.8, 0.6, 0.55, 0.65, 0.5, 0.45, 0.3],
+      [0.85, 0.9, 0.75, 0.55, 0.5, 0.6, 0.55, 0.4, 0.25],
+      [0.8, 0.7, 0.7, 0.5, 0.45, 0.5, 0.35, 0.3, 0.2],
+      [0.9, 0.85, 0.8, 0.6, 0.6, 0.7, 0.6, 0.5, 0.35],
+      [0.75, 0.8, 0.7, 0.5, 0.45, 0.4, 0.3, 0.25, -1],
+      [-1, 0.6, 0.65, 0.55, 0.4, -1, -1, 0.3, -1],
+      [-1, -1, 0.5, 0.45, 0.35, 0.3, -1, -1, -1]
+    ];
+    var heat = labels.map(function (l, r) {
+      return {
+        day: l,
+        cells: grid[r].map(function (v, c) {
+          if (v < 0) return { bg: '#E3E3DE', tip: l + ' ' + hours[c] + ':00 · off time' };
+          return { bg: 'rgba(47, 91, 234, ' + (0.08 + v * 0.92).toFixed(2) + ')', tip: l + ' ' + hours[c] + ':00 · ' + Math.round(v * 100) + '%' };
+        })
+      };
+    });
+    return {
+      kpis: [
+        { label: 'Completion rate', value: '78%', note: '+6% vs last week', noteColor: '#1E3FAF' },
+        { label: 'Focus hours', value: '28 / 35.5h', note: '7.5h rescheduled, none dropped', noteColor: '#4A4F57' },
+        { label: 'Productive-day streak', value: '4 days', note: 'Best: 9 days', noteColor: '#4A4F57' },
+        { label: 'Rest honored', value: '9h', note: 'Football, gym, family time', noteColor: '#0B6E7D' }
+      ],
+      days: days,
+      hours: hours,
+      heat: heat,
+      cats: [
+        { name: 'Internship work', pct: '92%', hours: '10h' },
+        { name: 'Learning (AWS)', pct: '85%', hours: '6h' },
+        { name: 'CA Strategic study', pct: '70%', hours: '7h' },
+        { name: 'PaperPal', pct: '60%', hours: '5h' }
+      ],
+      insights: [
+        { mark: '↑', bg: '#EEF2FE', fg: '#1E3FAF', text: 'You finish 85% of study blocks before noon but only 30% after 10 PM. I will stop scheduling CA study after 10 PM.' },
+        { mark: '↑', bg: '#EEF2FE', fg: '#1E3FAF', text: 'PaperPal tasks take about 1.4× your estimate. Future estimates will be padded automatically.' },
+        { mark: '!', bg: '#FFF4EC', fg: '#A63F06', text: 'Wednesday was your weakest day (3 of 5h). Late meetings pushed work into the evening.' },
+        { mark: '✓', bg: '#E6F4F6', fg: '#0B6E7D', text: 'All 4 free-time requests were honored, and you still hit 78% overall.' }
+      ],
+      today: [
+        { time: '9:00 AM – 1:00 PM', title: 'Internship work', status: 'Done', bg: '#EEF2FE', fg: '#1E3FAF' },
+        { time: '2:00 – 3:00 PM', title: 'CA Strategic study', status: 'Partly', bg: '#F1F1EE', fg: '#3D4250' },
+        { time: '4:00 – 5:00 PM', title: 'AWS course — Module 3', status: 'In progress', bg: '#2F5BEA', fg: '#FFFFFF' },
+        { time: '5:10 – 6:00 PM', title: 'Fix PaperPal login bug', status: 'Planned', bg: '#F1F1EE', fg: '#3D4250' },
+        { time: '7:00 – 9:00 PM', title: 'Free time · Football', status: 'Protected', bg: '#E6F4F6', fg: '#0B6E7D' },
+        { time: '9:15 – 10:15 PM', title: 'CA Strategic study (moved)', status: 'Planned', bg: '#F1F1EE', fg: '#3D4250' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

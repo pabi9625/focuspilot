@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FocusPilot side panel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#15171A}
+a{color:#2F5BEA}a:hover{color:#1E3FAF}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 400px; height: 820px; box-sizing: border-box; background: #F7F7F5; display: flex; flex-direction: column; font-family: Inter, system-ui, sans-serif; color: #15171A">
+
+  <header style="display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: #FFFFFF; border-bottom: 1px solid #E6E6E1">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#2F5BEA"></rect><path d="M8 18l5-9 3 6 2-3 3 6" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 700; font-size: 17px">FocusPilot</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px">
+      <button style="display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #C9D4FA; background: #EEF2FE; color: #1E3FAF; font-size: 13px; font-weight: 600; cursor: pointer">
+        <span style="width: 8px; height: 8px; border-radius: 50%; background: #2F5BEA"></span>On
+      </button>
+      <button aria-label="Settings" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid #E6E6E1; background: #FFFFFF; cursor: pointer">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6368" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>
+      </button>
+    </div>
+  </header>
+
+  <section style="margin: 14px 16px 0; padding: 16px; background: #FFFFFF; border: 1px solid #E6E6E1; border-radius: 14px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #2F5BEA">NOW · 4:00–5:00 PM</span>
+      <span style="font-size: 12px; font-weight: 500; color: #4A4F57; background: #F1F1EE; padding: 3px 8px; border-radius: 6px">Learning</span>
+    </div>
+    <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 20px; font-weight: 600">AWS course — Module 3</h2>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <div style="height: 6px; border-radius: 999px; background: #EDEDE9; overflow: hidden"><div style="width: 50%; height: 6px; background: #2F5BEA; border-radius: 999px"></div></div>
+      <span style="font-size: 12px; color: #5F6368">30 min left · next check-in at 5:00 PM</span>
+    </div>
+    <div style="font-size: 14px; font-weight: 500; margin-top: 2px">Are you on it?</div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+      <button style="height: 44px; border-radius: 10px; border: none; background: #2F5BEA; color: #FFFFFF; font-size: 14px; font-weight: 600; cursor: pointer">Done / On it</button>
+      <button style="height: 44px; border-radius: 10px; border: 1px solid #D9D9D3; background: #FFFFFF; color: #15171A; font-size: 14px; font-weight: 500; cursor: pointer">Partly</button>
+      <button style="height: 44px; border-radius: 10px; border: 1px solid #F3C9AE; background: #FFF4EC; color: #A63F06; font-size: 14px; font-weight: 500; cursor: pointer">Not doing it</button>
+      <button style="height: 44px; border-radius: 10px; border: 1px solid #D9D9D3; background: #FFFFFF; color: #15171A; font-size: 14px; font-weight: 500; cursor: pointer">Something else</button>
+    </div>
+  </section>
+
+  <div style="margin: 10px 16px 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: #4A4F57">
+    <span style="font-weight: 600; color: #15171A">Up next</span>
+    <span>5:10 PM · Fix PaperPal login bug (50 min)</span>
+  </div>
+
+  <div style="flex: 1; min-height: 0; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="align-self: center; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: #6B7079">TODAY</div>
+
+    <div style="align-self: flex-end; max-width: 80%; background: #2F5BEA; color: #FFFFFF; padding: 10px 14px; border-radius: 14px 14px 4px 14px; font-size: 14px; line-height: 1.45">I need 2 hours free tonight for football.</div>
+
+    <div style="align-self: flex-start; max-width: 88%; background: #FFFFFF; border: 1px solid #E6E6E1; padding: 12px 14px; border-radius: 14px 14px 14px 4px; font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; gap: 10px">
+      <span>Done — 7:00–9:00 PM is now protected free time. I moved two blocks:</span>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #0C8599"></span><span style="font-weight: 600">7:00–9:00 PM</span><span style="color: #4A4F57">Free time · Football</span></div>
+        <div style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #2F5BEA"></span><span style="font-weight: 600">9:15–10:15 PM</span><span style="color: #4A4F57">CA Strategic study</span></div>
+        <div style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #2F5BEA"></span><span style="font-weight: 600">Tomorrow 7:00 AM</span><span style="color: #4A4F57">CA Strategic study (1h)</span></div>
+      </div>
+      <span style="color: #4A4F57">You'll still be offline by 11:30 PM.</span>
+    </div>
+
+    <div style="align-self: flex-start; display: flex; gap: 8px; flex-wrap: wrap">
+      <button style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #D9D9D3; background: #FFFFFF; font-size: 13px; color: #15171A; cursor: pointer">Looks good</button>
+      <button style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #D9D9D3; background: #FFFFFF; font-size: 13px; color: #15171A; cursor: pointer">Move CA to tomorrow</button>
+    </div>
+  </div>
+
+  <form style="padding: 12px 16px 16px; background: #FFFFFF; border-top: 1px solid #E6E6E1; display: flex; gap: 8px; align-items: flex-end">
+    <label for="fp-msg" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message FocusPilot</label>
+    <textarea id="fp-msg" rows="2" placeholder="Tell me what you need to get done…" style="flex: 1; resize: none; box-sizing: border-box; border: 1px solid #D9D9D3; border-radius: 12px; padding: 10px 12px; font-family: Inter, system-ui, sans-serif; font-size: 14px; color: #15171A; background: #FAFAF8"></textarea>
+    <button type="button" aria-label="Send" style="width: 44px; height: 44px; border-radius: 12px; border: none; background: #2F5BEA; display: flex; align-items: center; justify-content: center; cursor: pointer">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4 20-7z"></path></svg>
+    </button>
+  </form>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":400,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

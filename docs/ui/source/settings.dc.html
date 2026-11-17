@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FocusPilot settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#15171A;background:#F7F7F5}
+a{color:#2F5BEA}a:hover{color:#1E3FAF}
+button,select,input{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 1180px; background: #F7F7F5; display: flex; flex-wrap: wrap; font-family: Inter, system-ui, sans-serif; color: #15171A">
+
+  <nav aria-label="Main" style="flex: 1 1 220px; max-width: 260px; box-sizing: border-box; padding: 20px 16px; background: #FFFFFF; border-right: 1px solid #E6E6E1; display: flex; flex-direction: column; gap: 4px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#2F5BEA"></rect><path d="M8 18l5-9 3 6 2-3 3 6" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 700; font-size: 17px">FocusPilot</span>
+    </div>
+    <a href="#" style="display: block; padding: 10px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #3D4250; text-decoration: none">Today</a>
+    <a href="Dashboard.dc.html" style="display: block; padding: 10px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #3D4250; text-decoration: none">Dashboard</a>
+    <a href="#" style="display: block; padding: 10px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #3D4250; text-decoration: none">Tasks</a>
+    <a href="#" style="display: block; padding: 10px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #3D4250; text-decoration: none">Memory</a>
+    <a href="#" aria-current="page" style="display: block; padding: 10px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; color: #1E3FAF; background: #EEF2FE; text-decoration: none">Settings</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 32px 40px">
+    <div style="max-width: 860px; display: flex; flex-direction: column; gap: 20px">
+      <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 28px; font-weight: 600">Settings</h1>
+
+      <section style="background: #FFFFFF; border: 1px solid #E6E6E1; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap">
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <h2 style="margin: 0; font-size: 18px; font-weight: 600">AI providers</h2>
+            <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #4A4F57">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4A4F57" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+              Keys are stored only on this device and sent only to their provider.
+            </span>
+          </div>
+          <button style="height: 40px; padding: 0 16px; border-radius: 10px; border: none; background: #2F5BEA; color: #FFFFFF; font-size: 14px; font-weight: 600; cursor: pointer">+ Add provider</button>
+        </div>
+
+        <sc-for list="{{providers}}" as="p" hint-placeholder-count="2">
+          <div style="border: 1px solid #E6E6E1; border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+            <div style="width: 40px; height: 40px; border-radius: 10px; background: #F1F1EE; display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 700; font-size: 15px; color: #3D4250">{{p.initial}}</div>
+            <div style="flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px">
+              <span style="font-size: 15px; font-weight: 600">{{p.name}}</span>
+              <span style="font-size: 13px; color: #4A4F57; font-family: ui-monospace, Menlo, monospace">{{p.key}}</span>
+            </div>
+            <span style="font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #EEF2FE; color: #1E3FAF">{{p.status}}</span>
+            <div style="display: flex; gap: 6px">
+              <button style="height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #D9D9D3; background: #FFFFFF; font-size: 13px; color: #15171A; cursor: pointer">Test</button>
+              <button style="height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #D9D9D3; background: #FFFFFF; font-size: 13px; color: #15171A; cursor: pointer">Change key</button>
+              <button style="height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #F3C9AE; background: #FFFFFF; font-size: 13px; color: #A63F06; cursor: pointer">Remove</button>
+            </div>
+          </div>
+        </sc-for>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; color: #4A4F57; align-items: center">
+          <span>Also supported:</span>
+          <sc-for list="{{more}}" as="m" hint-placeholder-count="5">
+            <span style="padding: 4px 10px; border-radius: 999px; border: 1px solid #E6E6E1; background: #FAFAF8; color: #3D4250">{{m}}</span>
+          </sc-for>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; padding-top: 6px">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="fp-agent" style="font-size: 13px; font-weight: 600">Agent model <span style="font-weight: 400; color: #5F6368">(chat + tool calling)</span></label>
+            <select id="fp-agent" style="height: 42px; border-radius: 10px; border: 1px solid #D9D9D3; padding: 0 12px; font-size: 14px; background: #FFFFFF; color: #15171A">
+              <option>OpenRouter · [choose from model list]</option>
+            </select>
+            <span style="font-size: 12px; color: #1E3FAF">✓ Tool calling supported</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="fp-insights" style="font-size: 13px; font-weight: 600">Insights model <span style="font-weight: 400; color: #5F6368">(weekly report)</span></label>
+            <select id="fp-insights" style="height: 42px; border-radius: 10px; border: 1px solid #D9D9D3; padding: 0 12px; font-size: 14px; background: #FFFFFF; color: #15171A">
+              <option>DeepSeek · deepseek-v4-flash</option>
+            </select>
+            <span style="font-size: 12px; color: #5F6368">Cheaper models are fine here</span>
+          </div>
+        </div>
+      </section>
+
+      <section style="background: #FFFFFF; border: 1px solid #E6E6E1; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 600">Check-ins &amp; hours</h2>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 13px; font-weight: 600">Check-in every</span>
+          <div role="group" aria-label="Check-in interval" style="display: flex; gap: 8px">
+            <button aria-pressed="false" style="height: 40px; padding: 0 18px; border-radius: 10px; border: 1px solid #D9D9D3; background: #FFFFFF; font-size: 14px; color: #15171A; cursor: pointer">15 min</button>
+            <button aria-pressed="true" style="height: 40px; padding: 0 18px; border-radius: 10px; border: 1px solid #2F5BEA; background: #EEF2FE; font-size: 14px; font-weight: 600; color: #1E3FAF; cursor: pointer">30 min</button>
+            <button aria-pressed="false" style="height: 40px; padding: 0 18px; border-radius: 10px; border: 1px solid #D9D9D3; background: #FFFFFF; font-size: 14px; color: #15171A; cursor: pointer">60 min</button>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px">
+          <sc-for list="{{hoursRows}}" as="h" hint-placeholder-count="4">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <label for="{{h.id}}" style="font-size: 13px; font-weight: 600">{{h.label}}</label>
+              <input id="{{h.id}}" value="{{h.value}}" style="height: 42px; box-sizing: border-box; border-radius: 10px; border: 1px solid #D9D9D3; padding: 0 12px; font-size: 14px; color: #15171A; background: #FFFFFF">
+            </div>
+          </sc-for>
+        </div>
+        <span style="font-size: 13px; color: #4A4F57">No check-ins or scheduled work during off time or protected free time. You can also change these by chat.</span>
+      </section>
+
+      <section style="background: #FFFFFF; border: 1px solid #E6E6E1; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 600">Calendars</h2>
+        <sc-for list="{{cals}}" as="c" hint-placeholder-count="3">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #EFEFEB; flex-wrap: wrap">
+            <span style="width: 80px; font-size: 13px; font-weight: 600; color: #3D4250">{{c.provider}}</span>
+            <span style="flex: 1; min-width: 180px; font-size: 14px">{{c.account}}</span>
+            <span style="font-size: 12px; color: #4A4F57">{{c.note}}</span>
+            <button style="height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid {{c.border}}; background: {{c.bg}}; color: {{c.fg}}; font-size: 13px; font-weight: 600; cursor: pointer">{{c.action}}</button>
+          </div>
+        </sc-for>
+      </section>
+
+      <section style="background: #FFFFFF; border: 1px solid #E6E6E1; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 600">Privacy</h2>
+        <label style="display: flex; align-items: center; gap: 12px; font-size: 14px; cursor: pointer">
+          <input type="checkbox" role="switch" checked style="width: 20px; height: 20px; accent-color: #2F5BEA">
+          <span>Send calendar event titles to AI <span style="color: #5F6368">(off = send “Busy” only)</span></span>
+        </label>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <button style="height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #D9D9D3; background: #FFFFFF; font-size: 13px; color: #15171A; cursor: pointer">What's stored where?</button>
+          <button style="height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #F3C9AE; background: #FFF4EC; font-size: 13px; font-weight: 600; color: #A63F06; cursor: pointer">Delete all my data</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      providers: [
+        { initial: 'OR', name: 'OpenRouter', key: 'sk-or-••••••••8F2a', status: '✓ Works · tool calling' },
+        { initial: 'DS', name: 'DeepSeek', key: 'sk-••••••••41c9', status: '✓ Works' }
+      ],
+      more: ['OpenAI', 'Anthropic (Claude)', 'Google Gemini', 'Azure OpenAI', 'Custom OpenAI-compatible'],
+      hoursRows: [
+        { id: 'fp-wake', label: 'Wake up', value: '6:30 AM' },
+        { id: 'fp-sleep', label: 'Offline (night)', value: '11:30 PM' },
+        { id: 'fp-work', label: 'Work hours (Mon–Fri)', value: '9:00 AM – 1:00 PM' },
+        { id: 'fp-deep', label: 'Preferred deep work', value: 'Mornings' }
+      ],
+      cals: [
+        { provider: 'Google', account: 'Personal account', note: 'Synced 4 min ago · FocusPilot calendar here', action: 'Manage', border: '#D9D9D3', bg: '#FFFFFF', fg: '#15171A' },
+        { provider: 'Google', account: 'University account', note: 'Synced 4 min ago · read-only', action: 'Manage', border: '#D9D9D3', bg: '#FFFFFF', fg: '#15171A' },
+        { provider: 'Outlook', account: 'Not connected', note: 'Microsoft 365 or Outlook.com', action: 'Connect', border: '#2F5BEA', bg: '#2F5BEA', fg: '#FFFFFF' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

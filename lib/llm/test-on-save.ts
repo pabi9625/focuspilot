@@ -1,12 +1,17 @@
 import { z } from 'zod';
-import { defineTool, generate, LlmError } from './client';
+import { defineTool, generate, LlmError, type LlmResult } from './client';
 import type { FetchFn } from './providers';
 import type { LanguageModel } from 'ai';
 import type { ProviderCheck, ProviderConfig, UsageSink } from './types';
 
+const NO_TOOL_CALL = 'Works, but this model did not call the tool. Pick a model with tool calling for the agent.';
+
 /**
- * FR-AI4: send a tiny request that must call one tool.
- * ✅ ok · ⚠️ no_tools (works but can't call tools) · ❌ invalid_key · error (network, model, …)
+ * FR-AI4: send a tiny request that should call one tool.
+ * ✅ ok · ⚠️ no_tools (works but can't call tools) · ❌ invalid_key · error (network, model ID, …)
+ *
+ * First asks with tool_choice "required". Some providers reject that option even though the model
+ * supports tools, so on a tool-related rejection we retry once with "auto" before saying "no tools".
  */
 export async function testProvider(
   config: ProviderConfig,
@@ -27,32 +32,40 @@ export async function testProvider(
     execute: async () => 'pong',
   });
 
-  try {
-    const result = await generate({
+  const attempt = (toolChoice: 'required' | 'auto'): Promise<LlmResult> =>
+    generate({
       config,
       modelId,
       system: 'You are a connectivity test. Call the ping tool with value "ok". Do not write anything else.',
       messages: [{ role: 'user', content: 'Call ping now.' }],
       tools: { ping },
-      toolChoice: 'required',
+      toolChoice,
       maxToolCalls: 1,
       maxSteps: 1,
       ...(opts.onUsage ? { onUsage: opts.onUsage } : {}),
       ...(opts.model ? { model: opts.model } : {}),
       ...(opts.fetchFn ? { fetchFn: opts.fetchFn } : {}),
     });
-    return result.toolCalls.some((c) => c.toolName === 'ping')
-      ? check('ok', 'Works · tool calling')
-      : check('no_tools', 'Works, but this model did not call the tool. Pick a model with tool calling for the agent.');
+
+  const called = (r: LlmResult) => r.toolCalls.some((c) => c.toolName === 'ping');
+  const asLlmError = (err: unknown) => (err instanceof LlmError ? err : new LlmError(err, config.apiKey));
+  const toolRelated = (e: LlmError) => e.toolChoiceViolation || (e.status === 400 && /tool|function/i.test(e.message));
+
+  try {
+    if (called(await attempt('required'))) return check('ok', 'Works · tool calling');
   } catch (err) {
-    const e = err instanceof LlmError ? err : new LlmError(err, config.apiKey);
+    const e = asLlmError(err);
     if (e.status === 401 || e.status === 403) return check('invalid_key', 'Invalid API key.');
-    if (e.toolChoiceViolation) {
-      return check('no_tools', 'Works, but this model did not call the tool. Pick a model with tool calling for the agent.');
-    }
-    if (e.status === 400 && /tool|function/i.test(e.message)) {
-      return check('no_tools', 'This model does not support tool calling.');
-    }
+    if (!toolRelated(e)) return check('error', e.message);
+  }
+
+  // Retry without forcing the tool.
+  try {
+    return called(await attempt('auto')) ? check('ok', 'Works · tool calling') : check('no_tools', NO_TOOL_CALL);
+  } catch (err) {
+    const e = asLlmError(err);
+    if (e.status === 401 || e.status === 403) return check('invalid_key', 'Invalid API key.');
+    if (toolRelated(e)) return check('no_tools', `This model does not support tool calling. ${e.message}`);
     return check('error', e.message);
   }
 }

@@ -211,13 +211,27 @@ export class LlmError extends Error {
   }
 }
 
+/** The provider's own error text from a JSON body like {"error":{"message":"Model Not Exist"}}. */
+function providerDetail(body: string | undefined): string | null {
+  if (!body) return null;
+  try {
+    const j = JSON.parse(body) as { error?: { message?: unknown } | string; message?: unknown };
+    const m = typeof j.error === 'string' ? j.error : (j.error?.message ?? j.message);
+    return typeof m === 'string' && m.trim() ? m.trim().slice(0, 200) : null;
+  } catch {
+    return body.trim().slice(0, 200) || null;
+  }
+}
+
 function describe(err: unknown): string {
   if (APICallError.isInstance(err)) {
     const status = err.statusCode;
     if (status === 401 || status === 403) return 'The API key was rejected.';
     if (status === 404) return 'Model not found. Check the model ID.';
     if (status === 429) return 'Rate limited or out of credit. Try again later.';
-    return `Provider error${status ? ` (${status})` : ''}: ${err.message}`;
+    const detail = providerDetail(err.responseBody);
+    const msg = detail && !err.message.includes(detail) ? `${err.message} — ${detail}` : err.message;
+    return `Provider error${status ? ` (${status})` : ''}: ${msg}`;
   }
   if (err instanceof TypeError) return "Couldn't reach the provider. Check your connection or base URL.";
   return err instanceof Error ? err.message : String(err);

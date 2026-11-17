@@ -386,6 +386,36 @@ describe('testProvider (test on save)', () => {
     expect((await testProvider(cfg(), 'm', { model })).status).toBe('no_tools');
   });
 
+  it('✅ ok when the provider rejects tool_choice "required" but the model calls the tool with "auto"', async () => {
+    const model = new MockLanguageModelV4({
+      doGenerate: async (call) => {
+        if (call.toolChoice?.type === 'required') throw apiError(400, 'tool_choice "required" is not supported');
+        return toolCallResult('ping', { value: 'ok' });
+      },
+    });
+    const r = await testProvider(cfg({ type: 'deepseek' }), 'm', { model });
+    expect(r.status).toBe('ok');
+    expect(model.doGenerateCalls.map((c) => c.toolChoice?.type)).toEqual(['required', 'auto']);
+  });
+
+  it("shows the provider's own error text (e.g. an unknown model ID)", async () => {
+    const model = new MockLanguageModelV4({
+      doGenerate: async () => {
+        throw new APICallError({
+          message: 'Bad Request',
+          url: 'https://x',
+          requestBodyValues: {},
+          statusCode: 400,
+          responseBody: JSON.stringify({ error: { message: 'Model Not Exist' } }),
+          isRetryable: false,
+        });
+      },
+    });
+    const r = await testProvider(cfg({ type: 'deepseek' }), 'wrong-id', { model });
+    expect(r.status).toBe('error');
+    expect(r.message).toContain('Model Not Exist');
+  });
+
   it('❌ invalid_key on 401/403', async () => {
     for (const code of [401, 403]) {
       const model = new MockLanguageModelV4({

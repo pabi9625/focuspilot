@@ -53,3 +53,40 @@ describe('Sign-in with an emailed code', { skip: !env?.mailpitUrl }, () => {
     expect(ProfileRow.parse(profile).timezone).toBe('Asia/Colombo');
   });
 });
+
+describe('Sign-in with email + password', { skip: !env }, () => {
+  const c = env as LocalSupabase;
+  const admin = createClient(c.url, c.serviceKey, { auth: { persistSession: false } });
+  const email = `pw-${randomUUID()}@example.test`;
+  const password = `pw-${randomUUID()}`;
+
+  afterAll(async () => {
+    const { data } = await admin.auth.admin.listUsers();
+    const user = data.users.find((u) => u.email === email);
+    if (user) await admin.auth.admin.deleteUser(user.id);
+  });
+
+  it('creates an account, signs in, loads the profile and rejects a wrong password', async () => {
+    const client = createClient(c.url, c.anonKey, { auth: { persistSession: false } });
+    const { data: up, error: upError } = await client.auth.signUp({ email, password });
+    expect(upError).toBeNull();
+    expect(up.user?.email).toBe(email);
+
+    const fresh = createClient(c.url, c.anonKey, { auth: { persistSession: false } });
+    const { data, error } = await fresh.auth.signInWithPassword({ email, password });
+    expect(error).toBeNull();
+    expect(data.session).not.toBeNull();
+    const { data: profile } = await fresh.from('profiles').select('*').single();
+    expect(ProfileRow.parse(profile).timezone).toBe('Asia/Colombo');
+
+    const wrong = await createClient(c.url, c.anonKey, { auth: { persistSession: false } }).auth.signInWithPassword({
+      email,
+      password: 'not-the-password',
+    });
+    expect(wrong.error?.message).toMatch(/invalid login credentials/i);
+
+    // Signing up again with the same email does not create a second account.
+    const again = await createClient(c.url, c.anonKey, { auth: { persistSession: false } }).auth.signUp({ email, password });
+    expect(again.error !== null || again.data.user?.identities?.length === 0).toBe(true);
+  });
+});

@@ -3,10 +3,13 @@ import { recordCheckin } from '../checkins/answer';
 import type { Repo } from '../db/repo';
 import { CheckinStatus, type ScheduleBlockRow, type TaskRow } from '../db/schema';
 import { defineTool, safeErrorMessage, type ToolSet } from '../llm';
+import { paddedEstimate } from '../learning/learn';
+import { readLearning } from '../learning/run';
+import { completeTask, moveBlock } from '../planning/actions';
 import { setMode } from '../planning/mode';
+import { parseSettings } from '../planning/settings';
 import { replan, type PlanSummary } from '../planning/replan';
 import { computeStats } from '../planning/stats';
-import { expandWeeklyRules } from '../scheduler';
 import {
   addLocalDays,
   DAY,
@@ -18,7 +21,7 @@ import {
   startOfLocalDay,
   toLocalIso,
   zonedToUtc,
-  type Interval,
+
 } from '../time';
 
 /**
@@ -85,26 +88,6 @@ export function buildTools(ctx: AgentContext): ToolSet {
     return new Date(p.dateOnly ? p.ms + DAY - 60_000 : p.ms).toISOString();
   };
 
-  /** Off (sleep) and protected intervals around a window — used to reject manual moves into quiet time. */
-  async function quietIntervals(zone: string, window: Interval): Promise<{ off: Interval[]; free: (Interval & { label: string | null })[] }> {
-    const range = { from: new Date(window.start - DAY).toISOString(), to: new Date(window.end + DAY).toISOString() };
-    const [rules, prot] = await Promise.all([repo.listRules(), repo.listProtected(range)]);
-    const off = expandWeeklyRules(
-      rules.map((r) => ({ weekday: r.weekday, start: r.start_time, end: r.end_time, kind: r.kind })),
-      'off',
-      zone,
-      window.start - DAY,
-      window.end + DAY,
-    );
-    const free = prot.flatMap((p) =>
-      expandOccurrences({ start: Date.parse(p.start_at), end: Date.parse(p.end_at) }, p.rrule, zone, window).map((o) => ({
-        ...o,
-        label: p.label,
-      })),
-    );
-    return { off, free };
-  }
-
   const blockView = (b: ScheduleBlockRow, title: string | undefined, zone: string) => ({
     block_id: b.id,
     task_id: b.task_id,
@@ -144,7 +127,14 @@ export function buildTools(ctx: AgentContext): ToolSet {
                 end,
               }).map((o) => ({ id: p.id, label: p.label, type: p.type, start: toLocalIso(o.start, zone), end: toLocalIso(o.end, zone), recurring: !!p.rrule })),
             ),
-            events: events.map((e) => ({ title: e.title ?? 'Busy', start: toLocal(e.start_at, zone), end: toLocal(e.end_at, zone) })),
+            // FR9.2: only send event titles to the AI when the user allows it.
+            events: events
+              .filter((e) => e.is_busy)
+              .map((e) => ({
+                title: parseSettings(profile.settings).sendEventTitles ? (e.title ?? 'Busy') : 'Busy',
+                start: toLocal(e.start_at, zone),
+                end: toLocal(e.end_at, zone),
+              })),
           };
         }),
     }),
@@ -171,28 +161,32 @@ export function buildTools(ctx: AgentContext): ToolSet {
       }),
       execute: (args) =>
         guard(async () => {
-          const zone = await tz();
-          const created: TaskRow[] = [];
+          const profile = await repo.getProfile();
+          const zone = profile.timezone;
+          const learning = readLearning(profile.settings);
+          const created: { task: TaskRow; paddedFrom: number | null; factor: number | null }[] = [];
           for (const t of args.tasks) {
-            created.push(
-              await repo.insertTask({
-                title: t.title,
-                category: t.category,
-                est_minutes: t.est_minutes,
-                remaining_minutes: t.est_minutes,
-                deadline_at: deadlineIso(t.deadline ?? null, zone) ?? null,
-                priority: t.priority,
-                preferred_time: t.preferred_time ?? null,
-                splittable: t.splittable,
-                min_chunk_minutes: Math.min(t.min_chunk_minutes, t.est_minutes),
-              }),
-            );
+            // FR7.2: pad estimates for categories that usually take longer than planned.
+            const pad = paddedEstimate(t.est_minutes, t.category, learning);
+            const task = await repo.insertTask({
+              title: t.title,
+              category: t.category,
+              est_minutes: pad.minutes,
+              remaining_minutes: pad.minutes,
+              deadline_at: deadlineIso(t.deadline ?? null, zone) ?? null,
+              priority: t.priority,
+              preferred_time: t.preferred_time ?? null,
+              splittable: t.splittable,
+              min_chunk_minutes: Math.min(t.min_chunk_minutes, pad.minutes),
+            });
+            created.push({ task, paddedFrom: pad.factor ? t.est_minutes : null, factor: pad.factor });
           }
           return {
-            created: created.map((t) => ({
+            created: created.map(({ task: t, paddedFrom, factor }) => ({
               task_id: t.id,
               title: t.title,
               est_minutes: t.est_minutes,
+              ...(paddedFrom ? { padded_from: paddedFrom, note: `${t.category} tasks usually take ${factor}× the estimate — padded. Tell the user.` } : {}),
               deadline: t.deadline_at ? toLocal(t.deadline_at, zone) : null,
               priority: t.priority,
             })),
@@ -234,14 +228,8 @@ export function buildTools(ctx: AgentContext): ToolSet {
       inputSchema: z.object({ task_id: z.string() }),
       execute: ({ task_id }) =>
         guard(async () => {
-          const t = await repo.getTask(task_id);
-          if (!t) throw new Error('Task not found.');
-          await repo.updateTask(task_id, { status: 'done', remaining_minutes: 0 });
-          const now = ctx.now();
-          const future = await repo.listBlocks({ from: new Date(now).toISOString(), to: new Date(now + 60 * DAY).toISOString() });
-          const remove = future.filter((b) => b.task_id === task_id && b.status === 'planned' && Date.parse(b.start_at) >= now);
-          await repo.deleteBlocks(remove.map((b) => b.id));
-          return { task: t.title, status: 'done', removed_blocks: remove.length };
+          const r = await completeTask(repo, ctx.now(), task_id);
+          return { task: r.task.title, status: 'done', removed_blocks: r.removedBlocks };
         }),
     }),
 
@@ -268,34 +256,13 @@ export function buildTools(ctx: AgentContext): ToolSet {
       execute: (args) =>
         guard(async () => {
           const zone = await tz();
-          const block = await repo.getBlock(args.block_id);
-          if (!block) throw new Error('Block not found.');
-          const start = parseDateTime(args.new_start, zone).ms;
-          const length = Date.parse(block.end_at) - Date.parse(block.start_at);
-          const target = { start, end: start + length };
-          if (start < ctx.now()) throw new Error('That time is in the past.');
-          const quiet = await quietIntervals(zone, target);
-          if (quiet.off.some((o) => o.start < target.end && target.start < o.end)) {
-            throw new Error('That time is during your off/sleep time. Pick another time.');
-          }
-          const hit = quiet.free.find((o) => o.start < target.end && target.start < o.end);
-          if (hit) throw new Error(`That time overlaps your free time${hit.label ? ` (${hit.label})` : ''}.`);
-          await repo.updateBlock(block.id, {
-            start_at: new Date(target.start).toISOString(),
-            end_at: new Date(target.end).toISOString(),
-            created_by: 'user',
-            status: 'planned',
-            reasons: ['Moved here by you'],
-          });
-          const summary = await replan(repo, ctx.now(), { taskIds: [] });
-          const task = await repo.getTask(block.task_id);
+          const { block, task, summary } = await moveBlock(repo, ctx.now(), args.block_id, parseDateTime(args.new_start, zone).ms);
+          const start = Date.parse(block.start_at);
+          const end = Date.parse(block.end_at);
           return {
-            moved: { block_id: block.id, task: task?.title, start: toLocalIso(target.start, zone), end: toLocalIso(target.end, zone) },
+            moved: { block_id: block.id, task: task?.title, start: toLocalIso(start, zone), end: toLocalIso(end, zone) },
             ...planResult(summary, zone),
-            changes: [
-              { kind: 'block', start: toLocalIso(target.start, zone), end: toLocalIso(target.end, zone), title: task?.title ?? 'Task' },
-              ...changesFrom(summary, zone),
-            ],
+            changes: [{ kind: 'block', start: toLocalIso(start, zone), end: toLocalIso(end, zone), title: task?.title ?? 'Task' }, ...changesFrom(summary, zone)],
           };
         }),
     }),

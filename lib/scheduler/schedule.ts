@@ -149,7 +149,11 @@ export function schedule(input: ScheduleInput): ScheduleResult {
   for (const b of sortedExisting) {
     if (b.status === 'moved') continue;
     const future = b.start >= input.now;
-    const hitsHard = future ? hard.find((h) => overlaps(b, h)) : undefined;
+    // Clashes with off/free time or a busy calendar event (e.g. a meeting added later) move the block.
+    const hitsHard = future
+      ? (hard.find((h) => overlaps(b, h)) ??
+        input.busy.map((e) => ({ ...e, label: e.label ?? 'a calendar event' })).find((e) => overlaps(b, e)))
+      : undefined;
     const replaceable = b.createdBy === 'ai' && b.status === 'planned' && future;
     if (replaceable && (input.taskIds === undefined || input.taskIds.includes(b.taskId) || hitsHard)) {
       removedBlockIds.push(b.id);

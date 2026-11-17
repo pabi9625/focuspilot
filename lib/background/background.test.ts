@@ -5,7 +5,7 @@ import { replan } from '../planning/replan';
 import { addLocalDays, parseHHMM, zonedToUtc } from '../time';
 import { parseNotificationId, type NotificationContent, type Notifier } from './notify';
 import { KV_KEYS, loadEngine, loadOutbox, markActivity, markAnswered } from './state';
-import { flushOutbox, handleButton, handleClick, runTick, type BackgroundDeps } from './tick';
+import { flushOutbox, handleButton, handleClick, notifyReconnect, runTick, type BackgroundDeps } from './tick';
 
 const TZ = 'Asia/Colombo';
 const MON = { year: 2026, month: 11, day: 16 };
@@ -206,6 +206,31 @@ describe('runTick — catch-up, offline prompt, start of day', () => {
     expect(actions.map((a) => a.type)).toContain('start_of_day');
     expect(repo.blocks).toHaveLength(1);
     expect((await loadEngine(kv)).lastStartOfDay).toBe('2026-11-16');
+  });
+});
+
+describe('nightly learning and calendar reconnects', () => {
+  it('runs learning once per local day after 3 AM (or at the next tick if Chrome was closed)', async () => {
+    const { repo, kv, tick } = await setup({ taskMinutes: 60 });
+    await tick('02:30');
+    expect((await loadEngine(kv)).lastLearningDay).toBeNull();
+    await tick('03:01');
+    expect((await loadEngine(kv)).lastLearningDay).toBe('2026-11-16');
+    const before = JSON.stringify(repo.profile.settings);
+    await tick('03:02');
+    expect(JSON.stringify(repo.profile.settings)).toBe(before);
+  });
+
+  it('shows one reconnect notification per broken account and forgets fixed ones', async () => {
+    const { notifier, deps, kv } = await setup();
+    await notifyReconnect(deps(), ['me@gmail.com']);
+    await notifyReconnect(deps(), ['me@gmail.com']);
+    expect(notifier.shown.map((n) => n.content.title)).toEqual(['Reconnect me@gmail.com']);
+    expect(parseNotificationId(notifier.shown[0]!.id)).toEqual({ kind: 'reconnect', email: 'me@gmail.com' });
+    await notifyReconnect(deps(), []);
+    expect((await loadEngine(kv)).reconnectShown).toEqual([]);
+    await notifyReconnect(deps(), ['me@gmail.com']);
+    expect(notifier.shown).toHaveLength(2);
   });
 });
 

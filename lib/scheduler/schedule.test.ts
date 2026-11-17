@@ -452,6 +452,21 @@ describe('existing blocks and re-planning', () => {
     expect(hm(blocksOf(r, 't2')[0]!.start)).toBe('21:00');
   });
 
+  it('moves AI blocks that now clash with a new calendar event, even for tasks not being re-planned', () => {
+    const existingBlocks: ExistingBlock[] = [
+      { id: 'b1', taskId: 't1', start: at(0, '10:00'), end: at(0, '11:00'), status: 'planned', createdBy: 'ai' },
+      { id: 'u1', taskId: 't1', start: at(0, '15:00'), end: at(0, '16:00'), status: 'planned', createdBy: 'user' },
+    ];
+    const busy = [
+      { start: at(0, '10:30'), end: at(0, '11:30'), label: 'Project meeting' },
+      { start: at(0, '15:30'), end: at(0, '16:30'), label: 'Dentist' },
+    ];
+    const r = run(input({ existingBlocks, busy, tasks: [task({ remainingMinutes: 120 })], taskIds: [] }));
+    expect(r.removedBlockIds).toEqual(['b1']);
+    expect(blocksOf(r, 't1')).toHaveLength(1);
+    expect(r.warnings.some((w) => w.includes('Dentist'))).toBe(true); // user blocks are only warned about
+  });
+
   it('keeps an in-progress block and plans around it', () => {
     const existingBlocks: ExistingBlock[] = [
       { id: 'now', taskId: 't1', start: at(0, '08:00'), end: at(0, '09:00'), status: 'active', createdBy: 'ai' },

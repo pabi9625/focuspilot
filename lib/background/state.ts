@@ -25,6 +25,10 @@ export const EngineLocal = z.object({
   offlineSnoozedUntil: z.number().nullable().default(null),
   catchupShownAt: z.number().nullable().default(null),
   lastStartOfDay: z.string().nullable().default(null),
+  /** Local date of the last nightly learning run (FR7.2). */
+  lastLearningDay: z.string().nullable().default(null),
+  /** Accounts we already told to reconnect (one notification each until fixed). */
+  reconnectShown: z.array(z.string()).default([]),
   slots: z.array(Slot).default([]),
 });
 export type EngineLocal = z.infer<typeof EngineLocal>;

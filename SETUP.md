@@ -20,6 +20,25 @@
 | Google OAuth client | Google Cloud Console → APIs & Services → enable **Google Calendar API** → OAuth consent screen (Testing, add your Gmail accounts as test users) → Credentials → OAuth client ID | Phase 2 |
 | Microsoft app registration | Entra admin center → App registrations → SPA platform | Phase 3 |
 
+### Google Calendar (Phase 2) — step by step
+
+1. **Google Cloud Console** → create a project (or pick one) → **APIs & Services → Library** → enable **Google Calendar API**.
+2. **APIs & Services → OAuth consent screen**: User type **External**, publishing status **Testing**. Under **Test users**, add every Gmail account you want to connect.
+3. **Data access / Scopes** → add:
+   - `.../auth/calendar.readonly` (read your events so work is planned around them)
+   - `.../auth/calendar.app.created` (create the separate "FocusPilot" calendar and write only there)
+   - `openid` and `email`
+4. **Credentials → Create credentials → OAuth client ID** → Application type **Web application**.
+   **Authorized redirect URIs** → add exactly: `https://jnmpcjgandcdbjbeoflimgeiblcmpehb.chromiumapp.org/`
+   (this is FocusPilot's fixed extension ID — see `extension-key.json`).
+5. Copy the **Client ID** (ends with `.apps.googleusercontent.com`) into `.env`: `GOOGLE_CLIENT_ID=...`
+   It's a public ID, not a secret. No client secret is needed or used.
+6. Rebuild (`npm run build`), reload the extension, then **Settings → Calendars → + Connect Google account**.
+   Repeat for each account. The first account holds the FocusPilot calendar (change with **Manage**).
+
+Notes: in Testing mode Google may ask you to reconnect about once a week; FocusPilot shows a
+"Reconnect <account>" notification when that happens. Access tokens stay on this device only.
+
 ## 3. Set up the project folder
 
 ```bash

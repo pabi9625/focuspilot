@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Learning } from '../learning/learn';
 
 /** Non-secret user settings in profiles.settings (jsonb). Validated on every read. */
 export const UserSettings = z.object({
@@ -11,6 +12,8 @@ export const UserSettings = z.object({
   sendEventTitles: z.boolean().default(true),
   deepWorkPreference: z.enum(['morning', 'afternoon', 'evening']).nullable().default(null),
   onboardingDone: z.boolean().default(false),
+  /** Nightly learning results (FR7.2). */
+  learning: Learning.nullable().default(null),
 });
 export type UserSettings = z.infer<typeof UserSettings>;
 

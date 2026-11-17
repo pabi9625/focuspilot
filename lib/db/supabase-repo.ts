@@ -3,6 +3,10 @@ import { z } from 'zod';
 import { getSupabase } from './client';
 import type {
   BlockPatch,
+  CalendarAccountPatch,
+  NewCalendarAccount,
+  NewExternalEvent,
+  NewStat,
   NewBlock,
   NewCheckin,
   NewMemory,
@@ -18,6 +22,7 @@ import type {
 } from './repo';
 import {
   AvailabilityRuleRow,
+  CalendarAccountRow,
   CheckinRow,
   ExternalEventRow,
   MessageRow,
@@ -132,6 +137,49 @@ export class SupabaseRepo implements Repo {
     );
   }
 
+  async upsertExternalEvents(rows: NewExternalEvent[]) {
+    for (let i = 0; i < rows.length; i += 500) {
+      const chunk = rows.slice(i, i + 500).map((r) => ({ ...r, updated_at: new Date().toISOString() }));
+      check('events', await this.db.from('external_events').upsert(chunk, { onConflict: 'account_id,provider_event_id' }));
+    }
+  }
+  async deleteExternalEvents(ids: string[]) {
+    for (let i = 0; i < ids.length; i += 100) {
+      check('events', await this.db.from('external_events').delete().in('id', ids.slice(i, i + 100)));
+    }
+  }
+
+  async clearEventTitles() {
+    check('events', await this.db.from('external_events').update({ title: null }).not('title', 'is', null));
+  }
+
+  async listCalendarAccounts() {
+    return rows(CalendarAccountRow, 'calendars', await this.db.from('calendar_accounts').select('*').order('email'));
+  }
+  async upsertCalendarAccount(row: NewCalendarAccount) {
+    const { data: auth } = await this.db.auth.getUser();
+    if (!auth.user) throw new Error('Not signed in.');
+    return one(
+      CalendarAccountRow,
+      'calendar',
+      await this.db
+        .from('calendar_accounts')
+        .upsert({ ...row, user_id: auth.user.id }, { onConflict: 'user_id,provider,email' })
+        .select('*')
+        .single(),
+    );
+  }
+  async updateCalendarAccount(id: string, patch: CalendarAccountPatch) {
+    return one(CalendarAccountRow, 'calendar', await this.db.from('calendar_accounts').update(patch).eq('id', id).select('*').single());
+  }
+  async deleteCalendarAccount(id: string) {
+    check('calendar', await this.db.from('calendar_accounts').delete().eq('id', id));
+  }
+
+  async listCheckinsSince(iso: string) {
+    return rows(CheckinRow, 'check-ins', await this.db.from('checkins').select('*').gte('slot_at', iso));
+  }
+
   async listCheckins(blockIds: string[]) {
     if (!blockIds.length) return [];
     return rows(CheckinRow, 'check-ins', await this.db.from('checkins').select('*').in('block_id', blockIds));
@@ -158,6 +206,15 @@ export class SupabaseRepo implements Repo {
 
   async listStats() {
     return rows(StatsHourlyRow, 'stats', await this.db.from('stats_hourly').select('*'));
+  }
+
+  async replaceStats(newRows: NewStat[]) {
+    const { data: auth } = await this.db.auth.getUser();
+    if (!auth.user) throw new Error('Not signed in.');
+    check('stats', await this.db.from('stats_hourly').delete().eq('user_id', auth.user.id));
+    for (let i = 0; i < newRows.length; i += 500) {
+      check('stats', await this.db.from('stats_hourly').insert(newRows.slice(i, i + 500)));
+    }
   }
 
   async insertMessage(row: NewMessage) {

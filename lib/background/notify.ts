@@ -25,13 +25,15 @@ export const notificationId = {
   offline: (day: string) => `off|${day}`,
   catchup: (at: number) => `cu|${at}`,
   info: (at: number) => `info|${at}`,
+  reconnect: (email: string) => `rc|${email}`,
 };
 
 export type ParsedNotificationId =
   | { kind: 'checkin'; blockId: string; slotAt: number; final: boolean }
   | { kind: 'offline' }
   | { kind: 'catchup' }
-  | { kind: 'info' };
+  | { kind: 'info' }
+  | { kind: 'reconnect'; email: string };
 
 export function parseNotificationId(id: string): ParsedNotificationId | null {
   const [kind, a, b, c] = id.split('|');
@@ -39,6 +41,7 @@ export function parseNotificationId(id: string): ParsedNotificationId | null {
   if (kind === 'off') return { kind: 'offline' };
   if (kind === 'cu') return { kind: 'catchup' };
   if (kind === 'info') return { kind: 'info' };
+  if (kind === 'rc' && a) return { kind: 'reconnect', email: a };
   return null;
 }
 
@@ -87,6 +90,16 @@ export function offlineContent(wake: number | null, tz: string, now: number): No
 
 export function movedContent(title: string, start: number, tz: string, now: number): NotificationContent {
   return { title: 'Plan updated', message: `Moved “${title}” to ${formatDayTime(start, tz, now, true)}.` };
+}
+
+/** FR1.2: silent token renewal failed. */
+export function reconnectContent(email: string): NotificationContent {
+  return {
+    title: `Reconnect ${email}`,
+    message: 'FocusPilot lost access to this Google Calendar. Click to reconnect it in Settings.',
+    contextMessage: 'Calendars',
+    requireInteraction: true,
+  };
 }
 
 export function goodnightContent(summary: string): NotificationContent {

@@ -1,5 +1,9 @@
 import type {
   BlockPatch,
+  CalendarAccountPatch,
+  NewCalendarAccount,
+  NewExternalEvent,
+  NewStat,
   NewBlock,
   NewCheckin,
   NewMemory,
@@ -15,6 +19,7 @@ import type {
 } from './repo';
 import type {
   AvailabilityRuleRow,
+  CalendarAccountRow,
   CheckinRow,
   ExternalEventRow,
   MessageRow,
@@ -44,6 +49,7 @@ export class MemoryRepo implements Repo {
   protectedBlocks: ProtectedBlockRow[] = [];
   rules: AvailabilityRuleRow[] = [];
   events: ExternalEventRow[] = [];
+  accounts: CalendarAccountRow[] = [];
   checkins: CheckinRow[] = [];
   memory: UserMemoryRow[] = [];
   stats: StatsHourlyRow[] = [];
@@ -146,6 +152,60 @@ export class MemoryRepo implements Repo {
     return structuredClone(this.events.filter((e) => overlaps(e, range)));
   }
 
+  async upsertExternalEvents(rows: NewExternalEvent[]) {
+    for (const r of rows) {
+      if (!this.accounts.some((a) => a.id === r.account_id)) throw new Error('FK: account not found');
+      const existing = this.events.find((e) => e.account_id === r.account_id && e.provider_event_id === r.provider_event_id);
+      if (existing) Object.assign(existing, r, { updated_at: this.now() });
+      else this.events.push({ ...r, id: uuid(), user_id: USER, updated_at: this.now() });
+    }
+  }
+  async deleteExternalEvents(ids: string[]) {
+    this.events = this.events.filter((e) => !ids.includes(e.id));
+  }
+
+  async clearEventTitles() {
+    for (const e of this.events) e.title = null;
+  }
+
+  async listCalendarAccounts() {
+    return structuredClone([...this.accounts].sort((a, b) => a.email.localeCompare(b.email)));
+  }
+  async upsertCalendarAccount(row: NewCalendarAccount) {
+    const existing = this.accounts.find((a) => a.provider === row.provider && a.email === row.email);
+    if (existing) {
+      Object.assign(existing, row);
+      return structuredClone(existing);
+    }
+    const created: CalendarAccountRow = {
+      id: uuid(),
+      user_id: USER,
+      is_primary: false,
+      focuspilot_calendar_id: null,
+      last_synced_at: null,
+      ...row,
+    };
+    this.accounts.push(created);
+    return structuredClone(created);
+  }
+  async updateCalendarAccount(id: string, patch: CalendarAccountPatch) {
+    const a = this.accounts.find((x) => x.id === id);
+    if (!a) throw new Error('Account not found');
+    if (patch.is_primary && this.accounts.some((x) => x.id !== id && x.is_primary)) {
+      throw new Error('unique violation: one primary account');
+    }
+    Object.assign(a, patch);
+    return structuredClone(a);
+  }
+  async deleteCalendarAccount(id: string) {
+    this.accounts = this.accounts.filter((a) => a.id !== id);
+    this.events = this.events.filter((e) => e.account_id !== id);
+  }
+
+  async listCheckinsSince(iso: string) {
+    return structuredClone(this.checkins.filter((c) => c.slot_at >= iso));
+  }
+
   async listCheckins(blockIds: string[]) {
     return structuredClone(this.checkins.filter((c) => blockIds.includes(c.block_id)));
   }
@@ -176,6 +236,10 @@ export class MemoryRepo implements Repo {
 
   async listStats() {
     return structuredClone(this.stats);
+  }
+
+  async replaceStats(rows: NewStat[]) {
+    this.stats = rows.map((r) => ({ ...r, user_id: USER, updated_at: this.now() }));
   }
 
   async insertMessage(row: NewMessage) {

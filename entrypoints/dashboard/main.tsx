@@ -1,76 +1,32 @@
+import type { ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AppShell, PageTitle, type NavKey } from '../../lib/ui/AppShell';
+import { AppShell, type NavKey } from '../../lib/ui/AppShell';
 import { AuthGate } from '../../lib/ui/AuthGate';
 import { mount } from '../../lib/ui/mount';
-import { Placeholder } from '../../lib/ui/Placeholder';
+import { CalendarPage } from '../../lib/ui/pages/CalendarPage';
+import { DashboardPage } from '../../lib/ui/pages/DashboardPage';
+import { MemoryPage } from '../../lib/ui/pages/MemoryPage';
+import { TasksPage } from '../../lib/ui/pages/TasksPage';
+import { TodayPage } from '../../lib/ui/pages/TodayPage';
 
-type PageDef = { path: string; nav: NavKey; title: string; phase: 1 | 2 | 3; items: string[] };
-
-// Empty pages for Phase 0. Designs: docs/ui/source/dashboard.dc.html and calendar.dc.html.
-const PAGES: PageDef[] = [
-  {
-    path: '/',
-    nav: 'dashboard',
-    title: 'This week',
-    phase: 2,
-    items: [
-      'KPIs: completion rate, focus hours, streak, rest honored',
-      'Planned vs done, best-hours heatmap, completion by category',
-      'Weekly AI insights (Phase 3)',
-    ],
-  },
-  {
-    path: '/today',
-    nav: 'today',
-    title: 'Today',
-    phase: 2,
-    items: ['Planned vs actual timeline', 'Current block and next block'],
-  },
-  {
-    path: '/calendar',
-    nav: 'calendar',
-    title: 'Calendar',
-    phase: 2,
-    items: [
-      'Week and day view of events, AI blocks, free time and off time',
-      '"Why this slot?" panel with scheduler reasons',
-      "This week's work and the rules used",
-    ],
-  },
-  {
-    path: '/tasks',
-    nav: 'tasks',
-    title: 'Tasks',
-    phase: 1,
-    items: ['Tasks created in chat, with estimates, deadlines and progress'],
-  },
-  {
-    path: '/memory',
-    nav: 'memory',
-    title: 'Memory',
-    phase: 2,
-    items: ['Preferences FocusPilot remembers about you — view and delete them'],
-  },
-];
+// Designs: docs/ui/source/dashboard.dc.html (route /) and calendar.dc.html (route /calendar).
+function Page({ nav, children }: { nav: NavKey; children: ReactNode }) {
+  return (
+    <AppShell active={nav}>
+      <AuthGate>{() => children}</AuthGate>
+    </AppShell>
+  );
+}
 
 function Dashboard() {
   return (
     <HashRouter>
       <Routes>
-        {PAGES.map((p) => (
-          <Route
-            key={p.path}
-            path={p.path}
-            element={
-              <AppShell active={p.nav}>
-                <PageTitle>{p.title}</PageTitle>
-                <AuthGate>
-                  {() => <Placeholder phase={p.phase} title={`${p.title} — not built yet`} items={p.items} />}
-                </AuthGate>
-              </AppShell>
-            }
-          />
-        ))}
+        <Route path="/" element={<Page nav="dashboard"><DashboardPage /></Page>} />
+        <Route path="/today" element={<Page nav="today"><TodayPage /></Page>} />
+        <Route path="/calendar" element={<Page nav="calendar"><CalendarPage /></Page>} />
+        <Route path="/tasks" element={<Page nav="tasks"><TasksPage /></Page>} />
+        <Route path="/memory" element={<Page nav="memory"><MemoryPage /></Page>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </HashRouter>

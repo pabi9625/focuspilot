@@ -5,12 +5,14 @@ import type { Repo } from '../db/repo';
 import type { KV } from '../local/kv';
 import { replan } from '../planning/replan';
 import { computeStats } from '../planning/stats';
-import { addLocalDays, formatDuration, formatTime, localDateKey, localDateOf, zonedToUtc } from '../time';
+import { runLearning } from '../learning/run';
+import { addLocalDays, formatDuration, formatTime, localDateKey, localDateOf, localParts, zonedToUtc } from '../time';
 import { CACHE_MAX_AGE_MS, loadCache, refreshCache, type ScheduleCache } from './cache';
 import {
   catchupContent,
   checkinContent,
   goodnightContent,
+  reconnectContent,
   movedContent,
   notificationId,
   offlineContent,
@@ -215,6 +217,16 @@ export async function runTick(deps: BackgroundDeps): Promise<EngineAction[]> {
     }
   }
 
+  // Nightly learning (FR7.2): once per local day after 3 AM — or at the next start if Chrome was closed.
+  if (engine.lastLearningDay !== todayKey && localParts(deps.now, tz).hour >= 3) {
+    try {
+      await runLearning(deps.repo, deps.now);
+      engine.lastLearningDay = todayKey;
+    } catch {
+      // offline — retry next tick
+    }
+  }
+
   engine.lastTickAt = deps.now;
   await save(engine);
   if (planChanged) {
@@ -270,3 +282,13 @@ export async function handleClick(deps: BackgroundDeps, parsed: ParsedNotificati
 }
 
 
+
+/** Show one "Reconnect <account>" notification per broken account (FR1.2); forget fixed ones. */
+export async function notifyReconnect(deps: BackgroundDeps, broken: string[]): Promise<void> {
+  const engine = await loadEngine(deps.kv);
+  for (const email of broken) {
+    if (!engine.reconnectShown.includes(email)) await deps.notifier.show(notificationId.reconnect(email), reconnectContent(email));
+  }
+  engine.reconnectShown = broken;
+  await saveEngine(deps.kv, engine, deps.now);
+}

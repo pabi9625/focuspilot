@@ -96,7 +96,8 @@ export async function loadScheduleInput(
     rules: rules.map((r) => ({ weekday: r.weekday, start: r.start_time, end: r.end_time, kind: r.kind })),
     busy: events
       .filter((e) => e.is_busy)
-      .map((e) => ({ start: Date.parse(e.start_at), end: Date.parse(e.end_at), label: e.title ?? 'Busy' })),
+      // Labels end up in reasons[] (which the agent reads) — respect FR9.2.
+      .map((e) => ({ start: Date.parse(e.start_at), end: Date.parse(e.end_at), label: settings.sendEventTitles ? (e.title ?? 'Busy') : 'Busy' })),
     protectedBlocks: protectedRows.map((p) => ({
       id: p.id,
       start: Date.parse(p.start_at),

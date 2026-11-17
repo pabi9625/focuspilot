@@ -1,5 +1,6 @@
 import type {
   AvailabilityRuleRow,
+  CalendarAccountRow,
   CheckinRow,
   ExternalEventRow,
   MessageRow,
@@ -22,6 +23,10 @@ export type NewRule = Omit<AvailabilityRuleRow, Owned>;
 export type NewCheckin = Omit<CheckinRow, Owned> & { id?: string };
 export type NewMemory = Pick<UserMemoryRow, 'category' | 'fact'>;
 export type NewMessage = Pick<MessageRow, 'role' | 'content' | 'tool_calls'>;
+export type NewCalendarAccount = Pick<CalendarAccountRow, 'provider' | 'email'> & Partial<Pick<CalendarAccountRow, 'is_primary' | 'focuspilot_calendar_id' | 'last_synced_at'>>;
+export type CalendarAccountPatch = Partial<Pick<CalendarAccountRow, 'is_primary' | 'focuspilot_calendar_id' | 'last_synced_at'>>;
+export type NewExternalEvent = Omit<ExternalEventRow, Owned | 'updated_at'>;
+export type NewStat = Omit<StatsHourlyRow, 'user_id' | 'updated_at'>;
 export type NewUsage = { provider: string; model: string; prompt_tokens: number; completion_tokens: number };
 
 export type ProfilePatch = Partial<Pick<ProfileRow, 'display_name' | 'timezone' | 'mode' | 'off_until' | 'settings'>>;
@@ -57,6 +62,21 @@ export interface Repo {
   replaceRules(kinds: AvailabilityRuleRow['kind'][], rows: NewRule[]): Promise<AvailabilityRuleRow[]>;
 
   listExternalEvents(range: Range): Promise<ExternalEventRow[]>;
+  /** Insert or update by (account_id, provider_event_id). */
+  upsertExternalEvents(rows: NewExternalEvent[]): Promise<void>;
+  deleteExternalEvents(ids: string[]): Promise<void>;
+  /** FR9.2: forget stored event titles when "Send event titles to AI" is turned off. */
+  clearEventTitles(): Promise<void>;
+
+  listCalendarAccounts(): Promise<CalendarAccountRow[]>;
+  /** Insert or update by (provider, email). Never holds tokens. */
+  upsertCalendarAccount(row: NewCalendarAccount): Promise<CalendarAccountRow>;
+  updateCalendarAccount(id: string, patch: CalendarAccountPatch): Promise<CalendarAccountRow>;
+  /** Also removes the account's synced events (FK cascade). */
+  deleteCalendarAccount(id: string): Promise<void>;
+
+  /** Check-ins with slot_at >= since (learning). */
+  listCheckinsSince(iso: string): Promise<CheckinRow[]>;
 
   listCheckins(blockIds: string[]): Promise<CheckinRow[]>;
   /** Insert or update by (block_id, slot_at) — idempotent. */
@@ -67,6 +87,8 @@ export interface Repo {
   deleteMemory(id: string): Promise<boolean>;
 
   listStats(): Promise<StatsHourlyRow[]>;
+  /** Replace all learned hourly stats (nightly recompute, FR7.2). */
+  replaceStats(rows: NewStat[]): Promise<void>;
 
   insertMessage(row: NewMessage): Promise<MessageRow>;
   listRecentMessages(limit: number): Promise<MessageRow[]>;

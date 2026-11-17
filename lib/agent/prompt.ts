@@ -19,6 +19,8 @@ export type PromptSnapshot = {
   tasks: TaskRow[];
   todayBlocks: ScheduleBlockRow[];
   memory: UserMemoryRow[];
+  /** Learned stats summary (FR7.2/7.4), already compact. */
+  learned?: string;
 };
 
 function rulesSummary(rules: AvailabilityRuleRow[]): string {
@@ -90,7 +92,10 @@ Today's blocks:
 ${blocks}
 
 What you know about the user:
-${memorySummary(s.memory)}
+${memorySummary(s.memory, MEMORY_CHAR_BUDGET - Math.min(900, s.learned?.length ?? 0))}
+
+What FocusPilot learned from check-ins:
+${s.learned ?? '- not enough check-ins yet'}
 
 How to work:
 - New work: create_task (all tasks in ONE call), then schedule_tasks, then reply with a short summary of the placed blocks.

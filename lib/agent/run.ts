@@ -10,6 +10,8 @@ import {
   type ModelMessage,
 } from '../llm';
 import { addLocalDays, DAY, localDateOf, zonedToUtc } from '../time';
+import { learnedSummary } from '../learning/learn';
+import { readLearning } from '../learning/run';
 import { buildSystemPrompt } from './prompt';
 import { buildTools, UNCOUNTED_TOOLS, type ChangeItem } from './tools';
 
@@ -74,13 +76,15 @@ export async function* runAgentTurn(opts: RunOptions): AsyncGenerator<AgentEvent
   const tz = profile.timezone;
   const dayStart = zonedToUtc(localDateOf(t, tz), 0, tz);
   const dayEnd = zonedToUtc(addLocalDays(localDateOf(t, tz), 1), 0, tz);
-  const [rules, tasks, todayBlocks, memory] = await Promise.all([
+  const [rules, tasks, todayBlocks, memory, stats] = await Promise.all([
     repo.listRules(),
     repo.listTasks(['open']),
     repo.listBlocks({ from: new Date(dayStart).toISOString(), to: new Date(dayEnd).toISOString() }),
     repo.listMemory(),
+    repo.listStats(),
   ]);
-  const system = buildSystemPrompt({ now: t, profile, rules, tasks, todayBlocks, memory });
+  const learned = learnedSummary(readLearning(profile.settings), stats);
+  const system = buildSystemPrompt({ now: t, profile, rules, tasks, todayBlocks, memory, learned });
 
   const config = role?.config ?? { id: 'test', type: 'custom' as const, displayName: 'Test', apiKey: 'test', createdAt: 0 };
   const s = stream({

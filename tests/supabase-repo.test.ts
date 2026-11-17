@@ -110,6 +110,46 @@ describe('SupabaseRepo (local Supabase)', { skip: !env }, () => {
     expect(await repo.getTask(task.id)).not.toBeNull();
   });
 
+  it('Phase 2: calendar accounts, synced events, learned stats, privacy title wipe', async () => {
+    const a = await repo.upsertCalendarAccount({ provider: 'google', email: 'me@gmail.com', is_primary: true });
+    const again = await repo.upsertCalendarAccount({ provider: 'google', email: 'me@gmail.com', is_primary: true });
+    expect(again.id).toBe(a.id); // upsert on (user, provider, email)
+    const b = await repo.upsertCalendarAccount({ provider: 'google', email: 'uni@school.edu' });
+    expect(b.is_primary).toBe(false);
+    await expect(repo.updateCalendarAccount(b.id, { is_primary: true })).rejects.toThrow(); // one primary per user
+    await repo.updateCalendarAccount(b.id, { last_synced_at: new Date(now).toISOString() });
+
+    const ev = (id: string, title: string | null) => ({
+      account_id: a.id,
+      provider_event_id: `cal::${id}`,
+      title,
+      start_at: new Date(now + 3_600_000).toISOString(),
+      end_at: new Date(now + 7_200_000).toISOString(),
+      is_all_day: false,
+      is_busy: true,
+    });
+    await repo.upsertExternalEvents([ev('1', 'Standup'), ev('2', 'Lecture')]);
+    await repo.upsertExternalEvents([ev('1', 'Standup (moved)')]);
+    const range = { from: new Date(now).toISOString(), to: new Date(now + 86_400_000).toISOString() };
+    let events = await repo.listExternalEvents(range);
+    expect(events.map((e) => e.title).sort()).toEqual(['Lecture', 'Standup (moved)']);
+    await repo.clearEventTitles();
+    events = await repo.listExternalEvents(range);
+    expect(events.every((e) => e.title === null)).toBe(true);
+    await repo.deleteExternalEvents([events[0]!.id]);
+    expect(await repo.listExternalEvents(range)).toHaveLength(1);
+
+    await repo.replaceStats([{ category: 'Study', weekday: 1, hour: 7, planned_count: 3, done_count: 2, completion_rate: 0.67 }]);
+    await repo.replaceStats([{ category: 'Study', weekday: 1, hour: 9, planned_count: 4, done_count: 4, completion_rate: 1 }]);
+    expect((await repo.listStats()).map((s) => s.hour)).toEqual([9]);
+
+    expect((await repo.listCheckinsSince(new Date(now - 86_400_000).toISOString())).length).toBeGreaterThan(0);
+
+    await repo.deleteCalendarAccount(a.id);
+    expect(await repo.listExternalEvents(range)).toHaveLength(0); // cascade
+    expect((await repo.listCalendarAccounts()).map((x) => x.email)).toEqual(['uni@school.edu']);
+  });
+
   it('rejects an invalid check-in status (DB constraint)', async () => {
     const { error } = await client
       .from('checkins')

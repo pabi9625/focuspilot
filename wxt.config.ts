@@ -6,6 +6,8 @@ import { OPTIONAL_HOST_PERMISSIONS, PROVIDER_HOST_PERMISSIONS } from './lib/llm/
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   imports: false, // explicit imports only
+  // Expose GOOGLE_CLIENT_ID / MS_CLIENT_ID from .env (public OAuth client IDs, not secrets).
+  vite: () => ({ envPrefix: ['VITE_', 'WXT_', 'GOOGLE_', 'MS_'] }),
   manifest: {
     name: 'FocusPilot',
     description: 'AI productivity agent: plans your work around your calendar and checks in while you do it.',
@@ -14,7 +16,8 @@ export default defineConfig({
     key: extensionKey.key,
     permissions: ['storage', 'alarms', 'notifications', 'sidePanel', 'identity'],
     // Known AI provider APIs (FR-AI6). Custom base URLs are requested at runtime.
-    host_permissions: PROVIDER_HOST_PERMISSIONS,
+    // + Google Calendar API & user info (FR1, Phase 2).
+    host_permissions: [...PROVIDER_HOST_PERMISSIONS, 'https://www.googleapis.com/*'],
     optional_host_permissions: OPTIONAL_HOST_PERMISSIONS,
     content_security_policy: {
       extension_pages: "script-src 'self'; object-src 'self'; base-uri 'self'; form-action 'none'",

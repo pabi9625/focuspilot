@@ -53,7 +53,7 @@ export function MemoryPage() {
   return (
     <div className="flex max-w-[900px] flex-col gap-5">
       <div className="flex flex-col gap-1">
-        <h1 className="m-0 font-display text-[28px] font-semibold">Memory</h1>
+        <h1 className="m-0 font-display text-[34px] font-bold leading-none tracking-tight">Memory</h1>
         <span className="text-sm text-subtle">Preferences you told FocusPilot. It uses them when planning. Say “remember …” in chat to add more.</span>
       </div>
       {error && (
@@ -68,13 +68,13 @@ export function MemoryPage() {
       )}
 
       <section className="card flex flex-col p-[18px]" aria-labelledby="mem-list">
-        <h2 id="mem-list" className="m-0 mb-2 text-base font-semibold">
+        <h2 id="mem-list" className="m-0 mb-2 font-display text-[19px] font-semibold">
           What you told me
         </h2>
         {data && data.memory.length === 0 && <p className="m-0 text-sm text-subtle">Nothing saved yet — e.g. “I focus best in the morning”.</p>}
         {data?.memory.map((m) => (
           <div key={m.id} className="flex items-center gap-3 border-b border-divider py-2.5 last:border-b-0">
-            <span className="rounded-md bg-fill px-2 py-[2px] text-xs font-medium text-muted">{m.category}</span>
+            <span className="rounded-full bg-fill px-2 py-[2px] text-xs font-medium text-muted">{m.category}</span>
             <span className="flex-1 text-sm text-ink-2">{m.fact}</span>
             <span className="hidden text-xs text-subtle sm:inline">{formatDayTime(Date.parse(m.updated_at), data.tz, data.now, true)}</span>
             <button
@@ -91,7 +91,7 @@ export function MemoryPage() {
 
       {data && (data.prefs.length > 0 || data.pads.length > 0) && (
         <section className="card flex flex-col p-[18px]" aria-labelledby="prefs">
-          <h2 id="prefs" className="m-0 mb-1 text-base font-semibold">
+          <h2 id="prefs" className="m-0 mb-1 font-display text-[19px] font-semibold">
             Planning preferences
           </h2>
           <span className="mb-2 text-[13px] text-subtle">Applied from your weekly insights. The scheduler follows them when it can.</span>
@@ -113,7 +113,7 @@ export function MemoryPage() {
           ))}
           {data.pads.map(([cat, factor]) => (
             <div key={cat} className="flex items-center gap-3 border-b border-divider py-2.5 last:border-b-0">
-              <span className="rounded-md bg-fill px-2 py-[2px] text-xs font-medium text-muted">Estimates</span>
+              <span className="rounded-full bg-fill px-2 py-[2px] text-xs font-medium text-muted">Estimates</span>
               <span className="flex-1 text-sm text-ink-2">
                 Pad <strong className="font-semibold">{cat}</strong> estimates by {factor}×
               </span>
@@ -131,7 +131,7 @@ export function MemoryPage() {
       )}
 
       <section className="card flex flex-col gap-2 p-[18px]" aria-labelledby="learned">
-        <h2 id="learned" className="m-0 text-base font-semibold">
+        <h2 id="learned" className="m-0 font-display text-[19px] font-semibold">
           What FocusPilot learned
         </h2>
         {!data?.learning?.updatedAt && <p className="m-0 text-sm text-subtle">Learning runs every night once you have a few check-ins.</p>}

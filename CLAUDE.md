@@ -17,7 +17,7 @@ The full spec is in `REQUIREMENTS.md` (v2: extension + Supabase + BYOK multi-pro
 
 ## UI
 - Before building or changing any screen, read `docs/ui/README.md` and the matching file in `docs/ui/source/` (and `docs/ui/screens/` images if present).
-- Match the designs closely: same layout, colors, copy and states. Rebuild them as React + Tailwind components. Never copy the `.dc.html` format or its `support.js` runtime.
+- Match the designs' layout, copy and states. Visuals follow the "Flight plan" theme in `docs/ui/README.md` (it supersedes the `.dc.html` colours and fonts). Rebuild as React + Tailwind components. Never copy the `.dc.html` format or its `support.js` runtime.
 - Use the design tokens from `docs/ui/README.md` via `tailwind.config`. No ad-hoc hex values in components.
 - Sample data in the designs is only for illustration. Wire every screen to real data.
 

@@ -166,7 +166,7 @@ export function ProvidersSection() {
     <section className="card flex flex-col gap-3.5 p-5" aria-labelledby="ai-providers">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h2 id="ai-providers" className="m-0 text-lg font-semibold">
+          <h2 id="ai-providers" className="m-0 font-display text-[22px] font-semibold leading-tight">
             AI providers
           </h2>
           <span className="flex items-center gap-1.5 text-[13px] text-muted">
@@ -182,7 +182,7 @@ export function ProvidersSection() {
       </div>
 
       {adding && (
-        <div className="rounded-xl border border-line p-4">
+        <div className="rounded-card border border-line p-4">
           <ProviderForm onDone={() => setAdding(false)} onCancel={() => setAdding(false)} />
         </div>
       )}
@@ -196,7 +196,7 @@ export function ProvidersSection() {
       {providers.map((p) => {
         const label = checkLabel(checks[p.id]);
         return (
-          <div key={p.id} className="flex flex-col gap-3 rounded-xl border border-line px-4 py-3.5">
+          <div key={p.id} className="flex flex-col gap-3 rounded-card border border-line px-4 py-3.5">
             <div className="flex flex-wrap items-center gap-3.5">
               <div className="flex h-10 w-10 items-center justify-center rounded-btn bg-fill font-display text-[15px] font-bold text-ink-3" aria-hidden="true">
                 {PROVIDERS[p.type].initials}
@@ -213,10 +213,10 @@ export function ProvidersSection() {
                 {label.text}
               </span>
               <div className="flex gap-1.5">
-                <button type="button" className="h-9 rounded-input border border-line-2 bg-surface px-3 text-[13px] hover:bg-fill" disabled={testing === p.id} onClick={() => void test(p)}>
+                <button type="button" className="h-9 rounded-input border border-line-2 bg-surface px-3 text-[13px] hover:bg-bg" disabled={testing === p.id} onClick={() => void test(p)}>
                   {testing === p.id ? 'Testing…' : 'Test'}
                 </button>
-                <button type="button" className="h-9 rounded-input border border-line-2 bg-surface px-3 text-[13px] hover:bg-fill" onClick={() => setEditing(editing === p.id ? null : p.id)}>
+                <button type="button" className="h-9 rounded-input border border-line-2 bg-surface px-3 text-[13px] hover:bg-bg" onClick={() => setEditing(editing === p.id ? null : p.id)}>
                   Change key
                 </button>
                 <button type="button" className="h-9 rounded-input border border-warn-line bg-surface px-3 text-[13px] text-warn-ink hover:bg-warn-soft" onClick={() => void remove(p)}>

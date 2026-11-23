@@ -4,16 +4,16 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { KV_KEYS, PendingCheckin } from '../../lib/background/state';
 import type { CheckinStatus } from '../../lib/db/schema';
 import { idbKV } from '../../lib/local/kv';
-import { formatDayTime, formatDuration, formatTime, formatTimeRange } from '../../lib/time';
+import { formatDay, formatDayTime, formatDuration, formatTime, formatTimeRange } from '../../lib/time';
 import { answerCheckin, changeMode } from '../../lib/ui/actions';
 import { AuthGate } from '../../lib/ui/AuthGate';
 import { ChatThread } from '../../lib/ui/chat/ChatThread';
 import { useChat } from '../../lib/ui/chat/useChat';
 import { openTab, urls } from '../../lib/ui/extension';
-import { Logo } from '../../lib/ui/Logo';
 import { ModePill } from '../../lib/ui/ModeToggle';
 import { mount } from '../../lib/ui/mount';
 import { ProgressBar } from '../../lib/ui/PlanBits';
+import { Strip, Tag } from '../../lib/ui/Strip';
 import { usePlan, type PlanBlock } from '../../lib/ui/usePlan';
 
 // Design: docs/ui/source/sidepanel.dc.html (400 × full height)
@@ -30,10 +30,10 @@ type HeaderProps = {
 function Header({ mode, busy, onMode, collapsed, onToggleCollapsed }: HeaderProps) {
   const Toggle = collapsed ? ChevronsUpDown : ChevronsDownUp;
   return (
-    <header className="flex shrink-0 items-center justify-between border-b border-line bg-surface px-4 py-3.5">
-      <Logo />
+    // Compact bar: the browser's side-pane title already shows the FocusPilot name and icon.
+    <header className="flex shrink-0 items-center justify-between border-b border-line bg-surface px-4 py-2">
+      <div className="flex items-center">{onMode && <ModePill mode={mode} disabled={busy} onChange={onMode} />}</div>
       <div className="flex items-center gap-2">
-        {onMode && <ModePill mode={mode} disabled={busy} onChange={onMode} />}
         {onToggleCollapsed && (
           <button
             type="button"
@@ -42,7 +42,7 @@ function Header({ mode, busy, onMode, collapsed, onToggleCollapsed }: HeaderProp
             aria-controls="fp-now-area"
             title={collapsed ? 'Show plan' : 'Hide plan'}
             onClick={onToggleCollapsed}
-            className="flex h-8 w-8 items-center justify-center rounded-input border border-line bg-surface hover:bg-fill"
+            className="flex h-8 w-8 items-center justify-center rounded-input border border-line bg-surface hover:border-line-2 hover:bg-bg"
           >
             <Toggle size={16} className="text-subtle" aria-hidden="true" />
           </button>
@@ -51,7 +51,7 @@ function Header({ mode, busy, onMode, collapsed, onToggleCollapsed }: HeaderProp
           type="button"
           aria-label="Settings"
           onClick={() => void openTab(urls.options())}
-          className="flex h-8 w-8 items-center justify-center rounded-input border border-line bg-surface hover:bg-fill"
+          className="flex h-8 w-8 items-center justify-center rounded-input border border-line bg-surface hover:border-line-2 hover:bg-bg"
         >
           <Settings size={16} className="text-subtle" aria-hidden="true" />
         </button>
@@ -98,7 +98,7 @@ function CheckinButtons({ disabled, onAnswer, onSomethingElse }: CheckinButtonsP
         type="button"
         disabled={disabled}
         onClick={() => onAnswer('not_doing')}
-        className="inline-flex h-touch items-center justify-center rounded-btn border border-warn-line bg-warn-soft px-4 text-sm font-medium text-warn-ink hover:brightness-95 disabled:opacity-60"
+        className="btn-warn"
       >
         Not doing it
       </button>
@@ -238,8 +238,7 @@ function SidePanelBody({ session }: { session: Session }) {
       <div id="fp-now-area" hidden={collapsed} className="shrink-0 border-b border-line pb-3">
         {mode === 'off' ? (
           <section className="card mx-4 mt-3.5 flex flex-col gap-2.5 p-4">
-            <span className="label-caps text-muted">Off</span>
-            <h2 className="m-0 font-display text-xl font-semibold">You're offline</h2>
+            <h2 className="m-0 font-display text-[22px] font-semibold leading-tight">You're offline</h2>
             <span className="text-xs text-subtle">
               {offUntil ? `No check-ins until ${formatDayTime(offUntil, tz, plan.now)}.` : 'No check-ins until you switch back on.'}
             </span>
@@ -248,34 +247,41 @@ function SidePanelBody({ session }: { session: Session }) {
             </button>
           </section>
         ) : focus ? (
-          <section className="card mx-4 mt-3.5 flex flex-col gap-2.5 p-4" aria-label="Current block">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-caps text-primary">
-                {plan.now < focus.end ? 'Now' : 'Just ended'} · {formatTimeRange(focus.start, focus.end, tz)}
-              </span>
-              <span className="rounded-md bg-fill px-2 py-[3px] text-xs font-medium text-muted">{focus.category}</span>
-            </div>
-            <h2 className="m-0 font-display text-xl font-semibold">{focus.title}</h2>
-            <div className="flex flex-col gap-1.5">
-              <ProgressBar value={(plan.now - focus.start) / (focus.end - focus.start)} />
-              <span className="text-xs text-subtle">
-                {plan.now < focus.end
-                  ? `${formatDuration((focus.end - plan.now) / 60_000)} left · next check-in at ${formatTime(nextCheckinAt(focus, plan.settings.checkinIntervalMinutes, plan.now), tz)}`
-                  : 'How did it go?'}
-              </span>
-            </div>
-            <div className="mt-0.5 text-sm font-medium">{plan.now < focus.end ? 'Are you on it?' : 'Did you finish?'}</div>
+          <div className="mx-4 mt-3.5 flex flex-col gap-3">
+            <Strip
+              size="lg"
+              state={plan.now < focus.end ? 'now' : 'planned'}
+              aria-label="Current block"
+              times={[formatTime(focus.start, tz), formatTime(focus.end, tz)]}
+              title={focus.title}
+              aside={
+                <>
+                  <Tag tone={plan.now < focus.end ? 'now' : 'neutral'}>{plan.now < focus.end ? 'Now' : 'Just ended'}</Tag>
+                  <span className="text-xs text-subtle">{focus.category}</span>
+                </>
+              }
+            >
+              <div className="mt-1 flex flex-col gap-1.5">
+                <ProgressBar value={(plan.now - focus.start) / (focus.end - focus.start)} live={plan.now < focus.end} />
+                <span className="text-[13px] text-subtle">
+                  {plan.now < focus.end
+                    ? `${formatDuration((focus.end - plan.now) / 60_000)} left, next check-in at ${formatTime(nextCheckinAt(focus, plan.settings.checkinIntervalMinutes, plan.now), tz)}`
+                    : 'How did it go?'}
+                </span>
+              </div>
+            </Strip>
+            <div className="font-display text-[17px] font-semibold">{plan.now < focus.end ? 'Are you on it?' : 'Did you finish?'}</div>
             <CheckinButtons disabled={busy} onAnswer={(s) => void answer(focus, s)} onSomethingElse={() => somethingElse(focus)} />
             {notice && (
-              <p className="m-0 text-xs text-ink-3" role="status">
+              <p className="m-0 text-[13px] text-ink-3" role="status">
                 {notice}
               </p>
             )}
-          </section>
+          </div>
         ) : (
           <section className="card mx-4 mt-3.5 flex flex-col gap-1.5 p-4">
-            <span className="text-xs font-semibold uppercase tracking-caps text-primary">{plan.inFreeTime ? 'Free time' : 'Now'}</span>
-            <h2 className="m-0 font-display text-xl font-semibold">
+            <span className={`label ${plan.inFreeTime ? 'text-free-ink' : 'text-muted'}`}>{plan.inFreeTime ? 'Free time' : 'Right now'}</span>
+            <h2 className="m-0 font-display text-[22px] font-semibold leading-tight">
               {plan.loading ? 'Loading…' : plan.inFreeTime ? plan.inFreeTime : 'Nothing scheduled right now'}
             </h2>
             {notice && (
@@ -292,20 +298,27 @@ function SidePanelBody({ session }: { session: Session }) {
         )}
 
         {plan.upNext && mode !== 'off' && (
-          <section aria-label="Up next" className="mx-4 mt-2.5 flex items-start gap-3 rounded-btn border border-line bg-surface px-3.5 py-2.5">
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-[11px] font-semibold uppercase tracking-caps text-subtle">Up next</span>
-              <span className="line-clamp-2 break-words text-sm font-semibold leading-snug text-ink">{plan.upNext.title}</span>
-            </div>
-            <div className="flex shrink-0 flex-col items-end gap-0.5 pt-[18px] text-right">
-              <span className="whitespace-nowrap text-[13px] font-medium tabular-nums text-ink-2">{formatDayTime(plan.upNext.start, tz, plan.now)}</span>
-              <span className="whitespace-nowrap text-xs text-subtle">{formatDuration((plan.upNext.end - plan.upNext.start) / 60_000)}</span>
-            </div>
-          </section>
+          <div className="mx-4 mt-2.5 flex flex-col gap-1">
+            <span className="label text-muted">Up next</span>
+            <Strip
+              state="planned"
+              aria-label="Up next"
+              times={[formatTime(plan.upNext.start, tz)]}
+              title={plan.upNext.title}
+              aside={
+                <>
+                  {formatDay(plan.upNext.start, tz, plan.now) !== 'Today' && (
+                    <span className="whitespace-nowrap text-xs font-semibold text-ink-2">{formatDay(plan.upNext.start, tz, plan.now)}</span>
+                  )}
+                  <span className="whitespace-nowrap text-xs text-subtle">{formatDuration((plan.upNext.end - plan.upNext.start) / 60_000)}</span>
+                </>
+              }
+            />
+          </div>
         )}
 
         {plan.missed.filter((b) => b.id !== focus?.id).length > 0 && mode !== 'off' && (
-          <section className="card mx-4 mt-2.5 flex flex-col gap-2 border-warn-line p-3" aria-label="Catch up">
+          <section className="card mx-4 mt-2.5 flex flex-col gap-2.5 border-warn-line p-3.5" aria-label="Catch up">
             <span className="text-sm font-semibold">
               You missed {plan.missed.length} check-in{plan.missed.length === 1 ? '' : 's'}. What did you get done?
             </span>
@@ -314,7 +327,7 @@ function SidePanelBody({ session }: { session: Session }) {
               .map((b) => (
                 <div key={b.id} className="flex flex-col gap-1.5">
                   <span className="text-[13px] text-ink-2">
-                    <strong>{formatTimeRange(b.start, b.end, tz)}</strong> · {b.title}
+                    <strong className="figure text-sm">{formatTimeRange(b.start, b.end, tz)}</strong> {b.title}
                   </span>
                   <div className="grid grid-cols-3 gap-1.5">
                     <button type="button" className="btn-secondary px-2" disabled={busy} onClick={() => void answer(b, 'done')}>
@@ -367,13 +380,13 @@ function SidePanelBody({ session }: { session: Session }) {
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={onKeyDown}
             placeholder={checkinFor ? 'e.g. doing the CA paper instead' : 'Tell me what you need to get done…'}
-            className="flex-1 resize-none rounded-xl border border-line-2 bg-bg px-3 py-2.5 text-sm text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary-soft"
+            className="flex-1 resize-none rounded-btn border border-line-2 bg-surface px-3 py-2.5 text-[15px] text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary-soft"
           />
           <button
             type="submit"
             aria-label="Send"
             disabled={chat.sending || !draft.trim()}
-            className="flex h-touch w-touch shrink-0 items-center justify-center rounded-xl border-0 bg-primary text-surface disabled:opacity-60"
+            className="flex h-touch w-touch shrink-0 items-center justify-center rounded-btn border-0 bg-primary text-surface hover:bg-primary-ink disabled:opacity-60"
           >
             <Send size={18} aria-hidden="true" />
           </button>
@@ -391,11 +404,12 @@ function CollapsedBar({ label, text, attention, onExpand }: { label: string; tex
       onClick={onExpand}
       aria-controls="fp-now-area"
       aria-expanded={false}
-      className={`flex shrink-0 items-center gap-2.5 border-b px-4 py-2.5 text-left ${attention ? 'border-partly bg-primary-soft' : 'border-line bg-surface'} hover:bg-fill`}
+      className={`flex shrink-0 items-center gap-2.5 border-b px-4 py-2.5 text-left ${attention ? 'border-beacon-line bg-beacon-soft' : 'border-line bg-surface'} hover:bg-bg`}
     >
-      <span className={`shrink-0 text-[11px] font-semibold uppercase tracking-caps ${attention ? 'text-primary' : 'text-subtle'}`}>{label}</span>
+      {attention && <span className="h-2 w-2 shrink-0 animate-beacon rounded-full bg-beacon" aria-hidden="true" />}
+      <span className={`label shrink-0 ${attention ? 'text-beacon-ink' : 'text-subtle'}`}>{label}</span>
       <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{text}</span>
-      {attention && <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary">Check in</span>}
+      {attention && <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-beacon-ink">Check in</span>}
       <ChevronDown size={16} className="shrink-0 text-subtle" aria-hidden="true" />
     </button>
   );
@@ -404,7 +418,7 @@ function CollapsedBar({ label, text, attention, onExpand }: { label: string; tex
 function SignInPrompt() {
   return (
     <div className="card m-4 flex flex-col gap-3 p-4">
-      <h2 className="m-0 font-display text-lg font-semibold">Sign in to start</h2>
+      <h2 className="m-0 font-display text-[22px] font-semibold leading-tight">Sign in to start</h2>
       <p className="m-0 text-sm text-ink-2">FocusPilot needs an account to keep your plan and check-ins.</p>
       <button type="button" className="btn-primary" onClick={() => void openTab(urls.onboarding())}>
         Sign in

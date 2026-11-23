@@ -39,7 +39,7 @@ export function TasksPage() {
     <div className="flex max-w-[1100px] flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="m-0 font-display text-[28px] font-semibold">Tasks</h1>
+          <h1 className="m-0 font-display text-[34px] font-bold leading-none tracking-tight">Tasks</h1>
           <span className="text-sm text-subtle">Add or change tasks by chatting in the side panel.</span>
         </div>
         <div className="flex gap-2">
@@ -63,7 +63,7 @@ export function TasksPage() {
       )}
 
       <section className="card flex flex-col p-[18px]" aria-labelledby="open-tasks">
-        <h2 id="open-tasks" className="m-0 mb-2 text-base font-semibold">
+        <h2 id="open-tasks" className="m-0 mb-2 font-display text-[19px] font-semibold">
           Open ({open.length})
         </h2>
         {data && open.length === 0 && <p className="m-0 text-sm text-subtle">No open tasks. Tell FocusPilot what you need to get done.</p>}
@@ -75,8 +75,8 @@ export function TasksPage() {
               <div className="flex min-w-[220px] flex-1 flex-col gap-1">
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-[15px] font-semibold">{t.title}</span>
-                  <span className="rounded-md bg-fill px-2 py-[2px] text-xs font-medium text-muted">{t.category}</span>
-                  {t.priority <= 2 && <span className="rounded-md bg-primary-soft px-2 py-[2px] text-xs font-semibold text-primary-ink">Priority {t.priority}</span>}
+                  <span className="rounded-full bg-fill px-2 py-[2px] text-xs font-medium text-muted">{t.category}</span>
+                  {t.priority <= 2 && <span className="rounded-full bg-primary-soft px-2 py-[2px] text-xs font-semibold text-primary-ink">Priority {t.priority}</span>}
                 </span>
                 <span className="text-[13px] text-muted">
                   {formatDuration(t.remaining_minutes)} left of {formatDuration(t.est_minutes)}
@@ -90,7 +90,7 @@ export function TasksPage() {
                 <span className="text-xs text-subtle">{pct}% done</span>
               </div>
               <div className="flex gap-1.5">
-                <button type="button" className="h-9 rounded-input border border-line-2 bg-surface px-3 text-[13px] hover:bg-fill" disabled={busy} onClick={() => void act(() => completeTask(repo, Date.now(), t.id), `“${t.title}” marked done.`)}>
+                <button type="button" className="h-9 rounded-input border border-line-2 bg-surface px-3 text-[13px] hover:bg-bg" disabled={busy} onClick={() => void act(() => completeTask(repo, Date.now(), t.id), `“${t.title}” marked done.`)}>
                   Mark done
                 </button>
                 <button
@@ -109,7 +109,7 @@ export function TasksPage() {
 
       {finished.length > 0 && (
         <section className="card flex flex-col p-[18px]" aria-labelledby="finished-tasks">
-          <h2 id="finished-tasks" className="m-0 mb-2 text-base font-semibold">
+          <h2 id="finished-tasks" className="m-0 mb-2 font-display text-[19px] font-semibold">
             Finished &amp; dropped
           </h2>
           {finished.map((t) => (

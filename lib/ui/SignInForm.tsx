@@ -148,7 +148,7 @@ export function SignInForm() {
 
   return (
     <form onSubmit={onPassword} className="flex flex-col gap-3">
-      <div role="tablist" aria-label="Account" className="flex self-start rounded-full bg-fill p-[3px]">
+      <div role="tablist" aria-label="Account" className="flex self-start rounded-full border border-line bg-bg p-[3px]">
         {(['signin', 'signup'] as const).map((m) => (
           <button
             key={m}

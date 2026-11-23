@@ -34,8 +34,8 @@ export function AppShell({ active, children }: { active: NavKey; children: React
               aria-current={current ? 'page' : undefined}
               className={
                 current
-                  ? 'flex items-center gap-2.5 rounded-input bg-primary-soft px-3 py-2.5 text-sm font-semibold text-primary-ink no-underline hover:text-primary-ink'
-                  : 'flex items-center gap-2.5 rounded-input px-3 py-2.5 text-sm font-medium text-ink-3 no-underline hover:bg-fill hover:text-ink'
+                  ? 'relative flex items-center gap-2.5 rounded-input bg-bg px-3 py-2.5 text-[15px] font-semibold text-ink no-underline before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-primary hover:text-ink'
+                  : 'flex items-center gap-2.5 rounded-input px-3 py-2.5 text-[15px] font-medium text-ink-3 no-underline hover:bg-bg hover:text-ink'
               }
             >
               <Icon size={16} aria-hidden="true" />
@@ -52,8 +52,8 @@ export function AppShell({ active, children }: { active: NavKey; children: React
 export function PageTitle({ children, subtitle }: { children: ReactNode; subtitle?: ReactNode }) {
   return (
     <header className="mb-6">
-      <h1 className="m-0 font-display text-[28px] font-semibold">{children}</h1>
-      {subtitle && <p className="mt-1 text-sm text-subtle">{subtitle}</p>}
+      <h1 className="m-0 font-display text-[34px] font-bold leading-none tracking-tight">{children}</h1>
+      {subtitle && <p className="mb-0 mt-2 text-[15px] text-subtle">{subtitle}</p>}
     </header>
   );
 }

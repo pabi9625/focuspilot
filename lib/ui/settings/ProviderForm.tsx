@@ -167,7 +167,7 @@ export function ProviderForm({ initial, initialModel, onDone, onCancel, submitLa
                   setResult(null);
                 }}
                 className={`flex min-h-touch flex-col items-start justify-center rounded-btn border px-3 py-2 text-left text-sm ${
-                  type === t ? 'border-primary bg-primary-soft text-primary-ink' : 'border-line-2 bg-surface text-ink hover:bg-fill'
+                  type === t ? 'border-primary bg-primary-soft text-primary-ink' : 'border-line-2 bg-surface text-ink hover:bg-bg'
                 }`}
               >
                 <span className="font-semibold">{PROVIDERS[t].label}</span>

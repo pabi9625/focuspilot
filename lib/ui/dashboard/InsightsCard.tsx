@@ -79,7 +79,7 @@ export function InsightsCard() {
   return (
     <section className="card flex flex-col gap-3 p-[18px]" aria-labelledby="insights" aria-busy={busy !== null}>
       <div className="flex items-center justify-between gap-2">
-        <h2 id="insights" className="m-0 text-base font-semibold">
+        <h2 id="insights" className="m-0 font-display text-[19px] font-semibold">
           AI insights
         </h2>
         <span className="text-xs text-subtle">{data?.row ? generatedLabel(data.row.created_at, data.tz) : 'Weekly'}</span>

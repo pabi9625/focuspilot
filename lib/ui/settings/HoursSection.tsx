@@ -146,12 +146,12 @@ export function HoursSection({ repo }: { repo: Repo }) {
 
   return (
     <section className="card flex flex-col gap-4 p-5" aria-labelledby="hours-title">
-      <h2 id="hours-title" className="m-0 text-lg font-semibold">
+      <h2 id="hours-title" className="m-0 font-display text-[22px] font-semibold leading-tight">
         Check-ins &amp; hours
       </h2>
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-sm font-medium">Check-in every</span>
-        <div role="group" aria-label="Check-in interval" className="flex rounded-full bg-fill p-[3px]">
+        <div role="group" aria-label="Check-in interval" className="flex rounded-full border border-line bg-bg p-[3px]">
           {([15, 30, 60] as const).map((v) => (
             <button
               key={v}

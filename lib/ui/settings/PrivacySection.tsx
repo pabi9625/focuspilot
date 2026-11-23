@@ -90,7 +90,7 @@ export function PrivacySection() {
 
   return (
     <section className="card flex flex-col gap-3 p-5" aria-labelledby="privacy-title">
-      <h2 id="privacy-title" className="m-0 text-lg font-semibold">
+      <h2 id="privacy-title" className="m-0 font-display text-[22px] font-semibold leading-tight">
         Privacy
       </h2>
       <label className="flex cursor-pointer items-center gap-3 text-sm">
@@ -113,7 +113,7 @@ export function PrivacySection() {
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <button type="button" aria-expanded={showStored} className="h-10 rounded-btn border border-line-2 bg-surface px-3.5 text-[13px] hover:bg-fill" onClick={() => setShowStored((s) => !s)}>
+        <button type="button" aria-expanded={showStored} className="h-10 rounded-btn border border-line-2 bg-surface px-3.5 text-[13px] hover:bg-bg" onClick={() => setShowStored((s) => !s)}>
           What&apos;s stored where?
         </button>
         <button
@@ -161,7 +161,7 @@ export function PrivacySection() {
             >
               {deleting ? 'Deleting…' : 'Delete everything'}
             </button>
-            <button type="button" disabled={deleting} onClick={() => setConfirming(false)} className="h-10 rounded-btn border border-line-2 bg-surface px-3.5 text-[13px] hover:bg-fill">
+            <button type="button" disabled={deleting} onClick={() => setConfirming(false)} className="h-10 rounded-btn border border-line-2 bg-surface px-3.5 text-[13px] hover:bg-bg">
               Cancel
             </button>
           </div>

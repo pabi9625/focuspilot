@@ -32,7 +32,7 @@ export function AuthGate({ children, compact = false, signIn }: Props) {
     if (signIn) return <>{signIn}</>;
     return (
       <div className={`card m-4 flex flex-col gap-3 ${compact ? 'p-4' : 'p-5'}`}>
-        <h2 className="m-0 font-display text-lg font-semibold">Sign in to start</h2>
+        <h2 className="m-0 font-display text-[22px] font-semibold leading-tight">Sign in to start</h2>
         <p className="m-0 text-sm text-ink-2">FocusPilot needs an account to keep your plan and check-ins.</p>
         <button type="button" className="btn-primary" onClick={() => void openTab(urls.onboarding())}>
           Sign in

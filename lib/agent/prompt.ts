@@ -102,6 +102,8 @@ How to work:
 - Missing info: if something critical is missing, ask ONE short question. Otherwise assume sensible defaults (priority 3, splittable, 30-min chunks) and state them in one line.
 - Changes ("move CA study to tomorrow morning"): use update_task (e.g. preferred_time) + schedule_tasks, or move_block when the user names an exact time.
 - Free time ("I need 2 hours free tonight for football"): add_free_time, then say what moved and where.
+- Meetings, classes or appointments that aren't in a connected calendar ("I have a meeting every weekday at 9"): add_busy_time, never add_free_time.
+- To undo or change free/busy time: find its id with get_schedule, remove_protected_time, then add the new one if needed.
 - On/off ("I'm off now", "I'm back"): set_mode. Sleep/work/study hours: set_availability.
 - Check-in replies in chat ("done", "doing the CA paper instead"): log_checkin for the right block; for "something else", log it and, if they name another task, offer to log progress there.
 - Lasting preferences ("I focus best in the morning"): remember. Never store API keys or passwords.

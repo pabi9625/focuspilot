@@ -5,6 +5,7 @@ import { addLocalDays, parseHHMM, zonedToUtc } from '../time';
 import {
   blockState,
   collectItems,
+  subtractAll,
   GRID_PX,
   hourLabels,
   labelFor,
@@ -199,6 +200,22 @@ describe('calendar layout (FR8.6)', () => {
     const early = laid.find((i) => i.state === 'done')!;
     expect(early.top).toBe(1); // clipped at 6:00
     expect(laid.find((i) => i.state === 'now')).toMatchObject({ lanes: 1, reasons: ['Earliest free slot'] });
+  });
+
+  it('does not draw free time over off time, and shows busy time like an event', () => {
+    const range = { start: at('00:00'), end: at('00:00', 1) };
+    const off = [{ start: at('00:00'), end: at('09:00') }];
+    const weekend = free(at('00:00', -2), at('09:00'), 'Weekend free'); // ends at 9 AM, all off before that
+    const evening = free(at('06:00'), at('11:00'), 'Late start'); // only 9–11 is outside off time
+    const meeting: ProtectedBlockRow = { ...free(at('09:00'), at('09:30'), 'Meeting'), type: 'other' };
+    const items = collectItems([], [], [], [weekend, evening, meeting], range, TZ, NOW, off);
+    expect(items.find((i) => i.title === 'Weekend free')).toBeUndefined();
+    expect(items.filter((i) => i.title === 'Late start')).toMatchObject([{ kind: 'free', start: at('09:00'), end: at('11:00') }]);
+    expect(items.find((i) => i.title === 'Meeting')).toMatchObject({ kind: 'busy', state: 'event', start: at('09:00') });
+    expect(subtractAll({ start: 0, end: 10 }, [{ start: 2, end: 3 }, { start: 8, end: 20 }, { start: 2.5, end: 4 }])).toEqual([
+      { start: 0, end: 2 },
+      { start: 4, end: 8 },
+    ]);
   });
 
   it('off bands, now line and hour labels', () => {

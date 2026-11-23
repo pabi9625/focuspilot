@@ -12,7 +12,7 @@ export type CalState = 'event' | 'planned' | 'now' | 'done' | 'partly' | 'skippe
 
 export type CalItem = {
   key: string;
-  kind: 'event' | 'block' | 'free';
+  kind: 'event' | 'block' | 'free' | 'busy';
   state: CalState;
   title: string;
   start: number;
@@ -53,6 +53,8 @@ export function collectItems(
   range: Interval,
   tz: string,
   now: number,
+  /** Off-time intervals (sleep etc.); free time isn't drawn on top of them. */
+  off: Interval[] = [],
 ): CalItem[] {
   const title = new Map(tasks.map((t) => [t.id, t.title]));
   const items: CalItem[] = [];
@@ -75,12 +77,38 @@ export function collectItems(
     });
   }
   for (const p of protectedRows) {
+    const occurrences = expandOccurrences({ start: Date.parse(p.start_at), end: Date.parse(p.end_at) }, p.rrule, tz, range);
+    if (p.type === 'other') {
+      // Busy time the user told FocusPilot about (a meeting, class…): looks like a calendar event.
+      for (const o of occurrences) {
+        items.push({ key: `p-${p.id}-${o.start}`, kind: 'busy', state: 'event', title: p.label ?? 'Busy', start: o.start, end: o.end });
+      }
+      continue;
+    }
     if (p.type !== 'free_time') continue;
-    for (const o of expandOccurrences({ start: Date.parse(p.start_at), end: Date.parse(p.end_at) }, p.rrule, tz, range)) {
-      items.push({ key: `f-${p.id}-${o.start}`, kind: 'free', state: 'free', title: p.label ?? 'Free time', start: o.start, end: o.end });
+    // Off time is already striped; free time is only drawn where it adds something.
+    for (const o of occurrences) {
+      for (const piece of subtractAll(o, off)) {
+        items.push({ key: `f-${p.id}-${piece.start}`, kind: 'free', state: 'free', title: p.label ?? 'Free time', start: piece.start, end: piece.end });
+      }
     }
   }
   return items.filter((i) => i.start < range.end && i.end > range.start);
+}
+
+/** `span` minus every interval in `cuts` (cuts may overlap and be unsorted). */
+export function subtractAll(span: Interval, cuts: Interval[]): Interval[] {
+  let out: Interval[] = [span];
+  for (const c of cuts) {
+    out = out.flatMap((s) => {
+      if (c.end <= s.start || c.start >= s.end) return [s];
+      const parts: Interval[] = [];
+      if (c.start > s.start) parts.push({ start: s.start, end: c.start });
+      if (c.end < s.end) parts.push({ start: c.end, end: s.end });
+      return parts;
+    });
+  }
+  return out;
 }
 
 function dayWindow(date: LocalDate, tz: string): Interval {

@@ -1,9 +1,9 @@
 import type { LaterItem } from './usePlan';
 import { formatTime } from '../time';
 
-/** Coloured dot for plan items (blocks = primary, free time = free-ink, offline = subtle). */
-export function Dot({ kind }: { kind: LaterItem['kind'] }) {
-  const color = kind === 'free' ? 'bg-free-ink' : kind === 'offline' ? 'bg-subtle' : 'bg-primary';
+/** Coloured dot for plan items (blocks = primary, free time = free-ink, offline/busy = subtle). */
+export function Dot({ kind }: { kind: LaterItem['kind'] | 'busy' }) {
+  const color = kind === 'free' ? 'bg-free-ink' : kind === 'offline' || kind === 'busy' ? 'bg-subtle' : 'bg-primary';
   return <span className={`h-2 w-2 shrink-0 rounded-full ${color}`} aria-hidden="true" />;
 }
 

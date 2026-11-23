@@ -36,13 +36,19 @@ export type AgentContext = {
 };
 
 /** What changed in the plan — rendered as a list card in the chat (sidepanel.dc.html). */
-export type ChangeItem = { kind: 'block' | 'free'; start: string; end: string; title: string };
+export type ChangeItem = { kind: 'block' | 'free' | 'busy'; start: string; end: string; title: string };
 
 export const UNCOUNTED_TOOLS = ['suggest_replies'];
 
 const LocalDateTime = z.string().describe('Local date-time "YYYY-MM-DDTHH:MM" (user timezone)');
 const HHMM = z.string().regex(/^\d{1,2}:\d{2}$/).describe('"HH:MM", 24h');
 const TimeOfDayEnum = z.enum(['morning', 'afternoon', 'evening']);
+const ProtectInput = z.object({
+  start: LocalDateTime,
+  end: LocalDateTime,
+  label: z.string().min(1).max(60),
+  rrule: z.string().optional().describe('e.g. "FREQ=WEEKLY;BYDAY=SA" for every Saturday'),
+});
 
 async function guard<T>(fn: () => Promise<T>): Promise<T | { error: string }> {
   try {
@@ -88,6 +94,38 @@ export function buildTools(ctx: AgentContext): ToolSet {
     return new Date(p.dateOnly ? p.ms + DAY - 60_000 : p.ms).toISOString();
   };
 
+  /** Save free time or busy time, then move AI work out of it. */
+  const protect = async (type: 'free_time' | 'other', args: z.infer<typeof ProtectInput>) => {
+    const zone = await tz();
+    const start = parseDateTime(args.start, zone).ms;
+    const end = parseDateTime(args.end, zone).ms;
+    if (end <= start) throw new Error('End must be after start.');
+    if (args.rrule) parseRRule(args.rrule);
+    const row = await repo.insertProtected({
+      type,
+      label: args.label,
+      start_at: new Date(start).toISOString(),
+      end_at: new Date(end).toISOString(),
+      rrule: args.rrule ?? null,
+    });
+    const summary = await replan(repo, ctx.now(), { taskIds: [] });
+    const saved = { id: row.id, label: row.label, start: toLocalIso(start, zone), end: toLocalIso(end, zone), recurring: !!row.rrule };
+    const free = type === 'free_time';
+    return {
+      [free ? 'free_time' : 'busy_time']: saved,
+      ...planResult(summary, zone),
+      changes: [
+        {
+          kind: free ? 'free' : 'busy',
+          start: saved.start,
+          end: saved.end,
+          title: `${free ? 'Free time' : 'Busy'} · ${args.label}`,
+        } satisfies ChangeItem,
+        ...changesFrom(summary, zone),
+      ],
+    };
+  };
+
   const blockView = (b: ScheduleBlockRow, title: string | undefined, zone: string) => ({
     block_id: b.id,
     task_id: b.task_id,
@@ -99,7 +137,7 @@ export function buildTools(ctx: AgentContext): ToolSet {
 
   return {
     get_schedule: defineTool({
-      description: 'Get planned blocks, free time and calendar events for one or more days.',
+      description: 'Get planned blocks, free/busy time and calendar events for one or more days.',
       inputSchema: z.object({
         from: z.string().optional().describe('First day "YYYY-MM-DD" (default today)'),
         days: z.number().int().min(1).max(14).default(1),
@@ -121,11 +159,12 @@ export function buildTools(ctx: AgentContext): ToolSet {
           return {
             mode: profile.mode,
             blocks: blocks.filter((b) => b.status !== 'moved').map((b) => blockView(b, titles.get(b.task_id), zone)),
+            // type "free_time" = rest (add_free_time), "other" = busy (add_busy_time). The id works with remove_protected_time.
             free_time: prot.flatMap((p) =>
               expandOccurrences({ start: Date.parse(p.start_at), end: Date.parse(p.end_at) }, p.rrule, zone, {
                 start,
                 end,
-              }).map((o) => ({ id: p.id, label: p.label, type: p.type, start: toLocalIso(o.start, zone), end: toLocalIso(o.end, zone), recurring: !!p.rrule })),
+              }).map((o) => ({ id: p.id, label: p.label, type: p.type === 'other' ? 'busy' : p.type, start: toLocalIso(o.start, zone), end: toLocalIso(o.end, zone), recurring: !!p.rrule })),
             ),
             // FR9.2: only send event titles to the AI when the user allows it.
             events: events
@@ -284,36 +323,30 @@ export function buildTools(ctx: AgentContext): ToolSet {
     }),
 
     add_free_time: defineTool({
-      description: 'Protect free time (FR5). Work is moved out of it and never scheduled there. Optional weekly repeat.',
-      inputSchema: z.object({
-        start: LocalDateTime,
-        end: LocalDateTime,
-        label: z.string().min(1).max(60),
-        rrule: z.string().optional().describe('e.g. "FREQ=WEEKLY;BYDAY=SA" for every Saturday'),
-      }),
-      execute: (args) =>
+      description:
+        'Protect free time for rest or fun (FR5): no work and no check-ins. Work is moved out of it. Optional weekly repeat. ' +
+        'Not for meetings, classes or appointments — use add_busy_time for those.',
+      inputSchema: ProtectInput,
+      execute: (args) => guard(() => protect('free_time', args)),
+    }),
+
+    add_busy_time: defineTool({
+      description:
+        'Mark time as busy for something not in a connected calendar (a meeting, class, appointment). ' +
+        'Work is planned around it. Optional weekly repeat.',
+      inputSchema: ProtectInput,
+      execute: (args) => guard(() => protect('other', args)),
+    }),
+
+    remove_protected_time: defineTool({
+      description:
+        'Remove free time or busy time by its id (from get_schedule). A repeating one is removed for every week. Only when the user asks.',
+      inputSchema: z.object({ id: z.string() }),
+      execute: ({ id }) =>
         guard(async () => {
-          const zone = await tz();
-          const start = parseDateTime(args.start, zone).ms;
-          const end = parseDateTime(args.end, zone).ms;
-          if (end <= start) throw new Error('End must be after start.');
-          if (args.rrule) parseRRule(args.rrule);
-          const row = await repo.insertProtected({
-            type: 'free_time',
-            label: args.label,
-            start_at: new Date(start).toISOString(),
-            end_at: new Date(end).toISOString(),
-            rrule: args.rrule ?? null,
-          });
+          await repo.deleteProtected(id);
           const summary = await replan(repo, ctx.now(), { taskIds: [] });
-          return {
-            free_time: { id: row.id, label: row.label, start: toLocalIso(start, zone), end: toLocalIso(end, zone), recurring: !!row.rrule },
-            ...planResult(summary, zone),
-            changes: [
-              { kind: 'free', start: toLocalIso(start, zone), end: toLocalIso(end, zone), title: `Free time · ${args.label}` },
-              ...changesFrom(summary, zone),
-            ],
-          };
+          return { removed: id, ...planResult(summary, summary.timezone) };
         }),
     }),
 

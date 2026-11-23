@@ -20,7 +20,7 @@ export const ToolTrace = z.array(
   z.object({
     name: z.string(),
     changes: z
-      .array(z.object({ kind: z.enum(['block', 'free']), start: z.string(), end: z.string(), title: z.string() }))
+      .array(z.object({ kind: z.enum(['block', 'free', 'busy']), start: z.string(), end: z.string(), title: z.string() }))
       .optional(),
     suggestions: z.array(z.string()).optional(),
     error: z.string().optional(),

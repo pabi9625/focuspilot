@@ -82,6 +82,25 @@ describe('agent tools', () => {
     }
   });
 
+  it('add_busy_time saves a meeting as busy, and remove_protected_time removes it', async () => {
+    const { repo, call } = await setup(at(0, '08:00'));
+    await call('create_task', { tasks: [{ title: 'CA study', est_minutes: 60 }] });
+    await call('schedule_tasks', {});
+    expect(hm(repo.blocks[0]!.start_at)).toBe('08:00');
+
+    const r = await call('add_busy_time', { start: '2026-11-16T08:00', end: '2026-11-16T09:00', label: 'Meeting', rrule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR' });
+    expect(r.busy_time).toMatchObject({ label: 'Meeting', recurring: true });
+    expect(r.changes[0]).toEqual({ kind: 'busy', start: '2026-11-16T08:00', end: '2026-11-16T09:00', title: 'Busy · Meeting' });
+    const live = repo.blocks.filter((b) => b.status === 'planned');
+    expect(live.every((b) => Date.parse(b.start_at) >= at(0, '09:00'))).toBe(true);
+
+    const day = await call('get_schedule', { from: '2026-11-17' });
+    expect(day.free_time).toMatchObject([{ id: r.busy_time.id, type: 'busy', label: 'Meeting', start: '2026-11-17T08:00' }]);
+
+    expect(await call('remove_protected_time', { id: r.busy_time.id })).toMatchObject({ removed: r.busy_time.id });
+    expect((await call('get_schedule', { from: '2026-11-17' })).free_time).toEqual([]);
+  });
+
   it('add_free_time validates times and recurrence', async () => {
     const { call } = await setup();
     expect(await call('add_free_time', { start: '2026-11-16T19:00', end: '2026-11-16T18:00', label: 'x' })).toEqual({

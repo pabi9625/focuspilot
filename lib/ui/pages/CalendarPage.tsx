@@ -96,7 +96,7 @@ async function loadCalendar(repo: ReturnType<typeof useRepo>, view: 'week' | 'da
     tz,
     range,
     week,
-    items: collectItems(blocks, tasks, events, prot, range, tz, now),
+    items: collectItems(blocks, tasks, events, prot, range, tz, now, off),
     off,
     work: weekWork(blocks, tasks, week, tz, now, actual),
     rules: rulesUsed(settings, stats.some((s) => s.planned_count >= 3)),
@@ -364,8 +364,10 @@ function WhyPanel({
   const reasons =
     item.kind === 'event'
       ? ['From your calendar — FocusPilot plans work around it.']
-      : item.kind === 'free'
-        ? ['Protected free time: no work and no check-ins here.']
+      : item.kind === 'busy'
+        ? ['Busy time you told FocusPilot about — work is planned around it.']
+        : item.kind === 'free'
+          ? ['Protected free time: no work and no check-ins here.']
         : item.reasons?.length
           ? item.reasons
           : ['Placed by the scheduler in the earliest free slot.'];

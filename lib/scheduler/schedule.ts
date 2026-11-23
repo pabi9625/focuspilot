@@ -149,7 +149,7 @@ export function schedule(input: ScheduleInput): ScheduleResult {
     ...input.protectedBlocks.flatMap((p) =>
       expandOccurrences(p, p.rrule, tz, { start: lookback, end: horizonEnd }).map((i) => ({
         ...i,
-        label: p.label ?? (p.type === 'free_time' ? 'free time' : 'off time'),
+        label: p.label ?? (p.type === 'free_time' ? 'free time' : p.type === 'other' ? 'busy time' : 'off time'),
       })),
     ),
   ];

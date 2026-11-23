@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Brain, Calendar, LayoutDashboard, ListChecks, Settings, Sun } from 'lucide-react';
+import { Brain, Calendar, LayoutDashboard, ListChecks, MessageSquare, PanelRightClose, Settings, Sun } from 'lucide-react';
 import { Logo } from './Logo';
 import { urls } from './extension';
+import { useSidePanelToggle } from './useSidePanel';
 
 export type NavKey = 'today' | 'calendar' | 'dashboard' | 'tasks' | 'memory' | 'settings';
 
@@ -16,14 +17,29 @@ const NAV: { key: NavKey; label: string; href: () => string; Icon: typeof Sun }[
 
 /** Left nav shared by the dashboard, calendar and settings pages. Stacks above content at phone width. */
 export function AppShell({ active, children }: { active: NavKey; children: ReactNode }) {
+  const chat = useSidePanelToggle();
+  const ChatIcon = chat.open ? PanelRightClose : MessageSquare;
   return (
     <div className="flex min-h-screen flex-wrap bg-bg text-ink">
       <nav
         aria-label="Main"
         className="flex w-full flex-col gap-1 border-b border-line bg-surface px-4 py-5 sm:w-auto sm:max-w-[260px] sm:flex-[1_1_220px] sm:border-b-0 sm:border-r"
       >
-        <div className="px-2 pb-5 pt-1">
-          <Logo />
+        <div className="flex items-center justify-between gap-2 px-2 pb-5 pt-1">
+          <Logo size={32} />
+          <button
+            type="button"
+            aria-label={chat.open ? 'Close chat' : 'Open chat'}
+            aria-pressed={chat.open}
+            title={chat.open ? 'Close chat' : 'Open chat'}
+            disabled={!chat.ready}
+            onClick={chat.toggle}
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border transition-colors disabled:opacity-60 ${
+              chat.open ? 'border-primary bg-primary text-surface hover:bg-primary-ink' : 'border-line-2 bg-surface text-primary hover:border-primary hover:bg-primary-soft'
+            }`}
+          >
+            <ChatIcon size={17} strokeWidth={2.2} aria-hidden="true" />
+          </button>
         </div>
         {NAV.map(({ key, label, href, Icon }) => {
           const current = key === active;

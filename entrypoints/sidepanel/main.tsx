@@ -15,6 +15,7 @@ import { mount } from '../../lib/ui/mount';
 import { ProgressBar } from '../../lib/ui/PlanBits';
 import { Strip, Tag } from '../../lib/ui/Strip';
 import { usePlan, type PlanBlock } from '../../lib/ui/usePlan';
+import { registerSidePanel } from '../../lib/ui/useSidePanel';
 
 // Design: docs/ui/source/sidepanel.dc.html (400 × full height)
 
@@ -428,6 +429,7 @@ function SignInPrompt() {
 }
 
 function SidePanel() {
+  useEffect(() => registerSidePanel(), []);
   return (
     <div className="flex h-screen min-w-0 flex-col bg-bg text-ink">
       <AuthGate

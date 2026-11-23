@@ -32,16 +32,16 @@ const EDGE: Record<LaterItem['kind'], string> = {
 
 /** "Later today" rack: compact strips with a state edge, the start time and the title. */
 export function LaterList({ items, timezone }: { items: LaterItem[]; timezone: string }) {
-  if (!items.length) return <span className="text-sm text-subtle">Nothing else today.</span>;
+  if (!items.length) return <span className="px-1 text-sm text-subtle">Nothing else today.</span>;
   return (
-    <ul className="m-0 flex list-none flex-col gap-1 p-0">
+    <ul className="m-0 flex list-none flex-col overflow-hidden rounded-soft border border-line bg-surface p-0">
       {items.map((b) => (
-        <li key={b.key} className="flex items-stretch overflow-hidden rounded-strip border border-line bg-surface">
-          <span aria-hidden="true" className={`w-1 shrink-0 ${EDGE[b.kind]}`} />
-          <span className="w-[74px] shrink-0 border-r border-divider px-2.5 py-1.5">
+        <li key={b.key} className="flex items-stretch border-b border-divider last:border-b-0">
+          <span aria-hidden="true" className={`my-2 ml-2.5 w-1 shrink-0 rounded-full ${EDGE[b.kind]}`} />
+          <span className="w-[74px] shrink-0 px-2.5 py-2.5">
             <Clock value={formatTime(b.start, timezone)} className="text-sm text-ink" />
           </span>
-          <span className="flex-1 truncate px-3 py-1.5 text-sm text-ink-2">{b.title}</span>
+          <span className="flex-1 truncate py-2.5 pr-3.5 text-sm text-ink-2">{b.title}</span>
         </li>
       ))}
     </ul>

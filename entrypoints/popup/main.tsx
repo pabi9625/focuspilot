@@ -51,6 +51,7 @@ function PopupBody({ session }: { session: Session }) {
         <Strip
           size="lg"
           state="now"
+          rounded="rounded-soft"
           aria-label="Current block"
           times={[formatTime(c.start, tz), formatTime(c.end, tz)]}
           title={c.title}
@@ -62,7 +63,7 @@ function PopupBody({ session }: { session: Session }) {
           </div>
         </Strip>
       ) : (
-        <div className={`flex flex-col gap-1 rounded-card border p-3.5 ${plan.inFreeTime && mode !== 'off' ? 'border-free-line bg-free-soft' : 'border-line bg-bg'}`}>
+        <div className={`flex flex-col gap-1 rounded-soft border p-4 ${plan.inFreeTime && mode !== 'off' ? 'border-free-line bg-free-soft' : 'border-line bg-bg'}`}>
           {mode === 'off' ? (
             <>
               <span className="font-display text-[20px] font-semibold leading-tight">You're offline</span>
@@ -95,13 +96,13 @@ function PopupBody({ session }: { session: Session }) {
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <div className="flex flex-col gap-0.5 rounded-btn bg-bg px-3 py-2.5">
+        <div className="flex flex-col gap-1 rounded-soft bg-bg px-4 py-3">
           <span className="figure text-[26px] leading-none">
             {plan.stats ? `${plan.stats.blocksDone} / ${plan.stats.blocksPlanned}` : '–'}
           </span>
           <span className="text-[13px] text-subtle">blocks done</span>
         </div>
-        <div className="flex flex-col gap-0.5 rounded-btn bg-bg px-3 py-2.5">
+        <div className="flex flex-col gap-1 rounded-soft bg-bg px-4 py-3">
           <span className="figure text-[26px] leading-none">
             {plan.stats ? formatDuration(plan.stats.focusMinutesDone) : '–'}
           </span>
@@ -109,11 +110,11 @@ function PopupBody({ session }: { session: Session }) {
         </div>
       </div>
 
-      <div className="mt-auto flex gap-2">
-        <button type="button" className="btn-primary flex-1" onClick={() => void openSidePanel().then(() => window.close())}>
+      <div className="mt-1 flex gap-2">
+        <button type="button" className="btn-primary flex-1 rounded-full" onClick={() => void openSidePanel().then(() => window.close())}>
           Open chat
         </button>
-        <button type="button" className="btn-secondary flex-1" onClick={() => void openTab(urls.dashboard('/'))}>
+        <button type="button" className="btn-secondary flex-1 rounded-full" onClick={() => void openTab(urls.dashboard('/'))}>
           Dashboard
         </button>
       </div>
@@ -138,7 +139,7 @@ function SignedOut() {
 
 function Popup() {
   return (
-    <div className="box-border flex h-[540px] w-[360px] flex-col gap-3.5 bg-surface p-4 text-ink">
+    <div className="box-border flex min-h-[300px] w-[360px] flex-col gap-4 bg-surface p-5 text-ink">
       <AuthGate compact signIn={<SignedOut />}>
         {(session) => <PopupBody session={session} />}
       </AuthGate>

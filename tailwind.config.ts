@@ -23,6 +23,7 @@ export default {
         btn: '8px',
         input: '6px',
         strip: '6px',
+        soft: '16px',
       },
       keyframes: {
         beacon: { '0%, 100%': { opacity: '1' }, '50%': { opacity: '0.45' } },

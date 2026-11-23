@@ -25,6 +25,8 @@ type StripProps = {
   /** Right-hand column: category, status pill, duration. */
   aside?: ReactNode;
   size?: 'lg' | 'sm';
+  /** Corner radius class; the popup uses the softer `rounded-soft`. */
+  rounded?: string;
   className?: string;
   'aria-label'?: string;
 };
@@ -33,12 +35,12 @@ type StripProps = {
  * A flight-progress strip: one time block, a coloured state edge on the left, a condensed
  * time column, the title in the middle and an optional aside on the right.
  */
-export function Strip({ state, times, title, children, aside, size = 'sm', className = '', ...rest }: StripProps) {
+export function Strip({ state, times, title, children, aside, size = 'sm', rounded = 'rounded-strip', className = '', ...rest }: StripProps) {
   const lg = size === 'lg';
   return (
     <section
       aria-label={rest['aria-label']}
-      className={`relative flex items-stretch overflow-hidden rounded-strip border bg-surface ${
+      className={`relative flex items-stretch overflow-hidden ${rounded} border bg-surface ${
         state === 'now' ? 'border-beacon-line' : state === 'skipped' ? 'border-warn-line' : 'border-line'
       } ${className}`}
     >

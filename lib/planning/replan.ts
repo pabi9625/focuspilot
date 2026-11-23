@@ -10,6 +10,7 @@ import {
   type Unscheduled,
 } from '../scheduler';
 import { DAY, formatDayTime, formatDuration } from '../time';
+import { withLock } from './lock';
 import { parseSettings, type UserSettings } from './settings';
 
 export type PlanOptions = {
@@ -162,10 +163,13 @@ export async function applySchedule(repo: Repo, result: ScheduleResult, tasks: T
 
 /** Load → schedule (deterministic) → apply. The single re-plan path (FR3.3). */
 export async function replan(repo: Repo, now: number, opts: PlanOptions = {}): Promise<PlanSummary & { timezone: string }> {
-  const { input, profile, tasks } = await loadScheduleInput(repo, now, opts);
-  const result = schedule(input);
-  const summary = await applySchedule(repo, result, tasks);
-  return { ...summary, timezone: profile.timezone };
+  // Serialized: two concurrent runs would read the same blocks and both fill the same free time.
+  return withLock('replan', async () => {
+    const { input, profile, tasks } = await loadScheduleInput(repo, now, opts);
+    const result = schedule(input);
+    const summary = await applySchedule(repo, result, tasks);
+    return { ...summary, timezone: profile.timezone };
+  });
 }
 
 /** Short human lines, e.g. "Tomorrow 7:00 AM · CA study (1h)". */

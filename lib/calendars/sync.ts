@@ -1,5 +1,6 @@
 import type { NewExternalEvent, Repo } from '../db/repo';
 import type { CalendarAccountRow, ScheduleBlockRow } from '../db/schema';
+import { withLock } from '../planning/lock';
 import { parseSettings } from '../planning/settings';
 import { DAY, parseDateTime, startOfLocalDay } from '../time';
 import {
@@ -163,6 +164,15 @@ export async function ensureFocusPilotCalendar(repo: Repo, api: GoogleCalendarAp
  * insert missing, patch changed, delete events whose block is gone or no longer shown.
  */
 export async function writeBackBlocks(
+  repo: Repo,
+  calendar: FocusPilotCalendar,
+  now: number,
+): Promise<{ inserted: number; updated: number; deleted: number }> {
+  // Serialized so two syncs can't both insert an event for the same block.
+  return withLock('writeback', () => writeBackUnlocked(repo, calendar, now));
+}
+
+async function writeBackUnlocked(
   repo: Repo,
   calendar: FocusPilotCalendar,
   now: number,

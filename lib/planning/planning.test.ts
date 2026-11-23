@@ -111,6 +111,36 @@ describe('replan', () => {
   });
 });
 
+describe('no overlapping blocks', () => {
+  const overlapping = (blocks: { start_at: string; end_at: string; status: string }[]) => {
+    const live = blocks.filter((b) => b.status === 'planned').sort((a, b) => a.start_at.localeCompare(b.start_at));
+    return live.some((b, i) => i > 0 && Date.parse(b.start_at) < Date.parse(live[i - 1]!.end_at));
+  };
+  const all = (repo: MemoryRepo, now: number) => repo.listBlocks({ from: iso(now - 86_400_000), to: iso(now + 15 * 86_400_000) });
+
+  it('two re-plans started at the same time do not fill the same slot twice', async () => {
+    const { repo, now } = await setup();
+    await Promise.all([replan(repo, now), replan(repo, now), replan(repo, now, { taskIds: [] })]);
+    const blocks = await all(repo, now);
+    expect(overlapping(blocks)).toBe(false);
+    expect(blocks.reduce((m, b) => m + (Date.parse(b.end_at) - Date.parse(b.start_at)) / 60_000, 0)).toBe(120);
+  });
+
+  it('moving a block onto another task’s block re-plans that block elsewhere', async () => {
+    const { repo, task, now } = await setup();
+    const { id: _id, user_id: _u, created_at: _c, status: _s, ...fields } = task;
+    const other = await repo.insertTask({ ...fields, title: 'Report', est_minutes: 60, remaining_minutes: 60 });
+    expect(other.id).not.toBe(task.id);
+    await replan(repo, now);
+    const blocks = await all(repo, now);
+    const mine = blocks.find((b) => b.task_id === task.id)!;
+    const theirs = blocks.find((b) => b.task_id === other.id)!;
+    const { moveBlock } = await import('./actions');
+    await moveBlock(repo, now, mine.id, Date.parse(theirs.start_at));
+    expect(overlapping(await all(repo, now))).toBe(false);
+  });
+});
+
 describe('recordCheckin', () => {
   async function planned() {
     const ctx = await setup();

@@ -522,6 +522,33 @@ describe('existing blocks and re-planning', () => {
     expect(r.warnings.some((w) => w.includes('Dentist'))).toBe(true); // user blocks are only warned about
   });
 
+  it('moves an AI block that a user block was dropped onto, even for tasks not being re-planned', () => {
+    // The user moved t1's block to 10:00, right on top of t2's AI block.
+    const existingBlocks: ExistingBlock[] = [
+      { id: 'ai2', taskId: 't2', start: at(0, '10:00'), end: at(0, '11:00'), status: 'planned', createdBy: 'ai' },
+      { id: 'u1', taskId: 't1', start: at(0, '10:30'), end: at(0, '11:30'), status: 'planned', createdBy: 'user' },
+    ];
+    const tasks = [task({ id: 't1', remainingMinutes: 60 }), task({ id: 't2', remainingMinutes: 60 })];
+    const r = run(input({ existingBlocks, tasks, taskIds: [] }));
+    expect(r.keptBlockIds).toEqual(['u1']);
+    expect(r.removedBlockIds).toEqual(['ai2']);
+    const [moved] = blocksOf(r, 't2');
+    expect(moved).toBeDefined();
+    expect(moved!.end <= at(0, '10:30') || moved!.start >= at(0, '11:30')).toBe(true);
+  });
+
+  it('cleans up AI blocks that overlap each other (e.g. from two re-plans racing)', () => {
+    const existingBlocks: ExistingBlock[] = [
+      { id: 'a', taskId: 't1', start: at(0, '10:00'), end: at(0, '11:00'), status: 'planned', createdBy: 'ai' },
+      { id: 'b', taskId: 't2', start: at(0, '10:00'), end: at(0, '11:00'), status: 'planned', createdBy: 'ai' },
+    ];
+    const tasks = [task({ id: 't1', remainingMinutes: 60 }), task({ id: 't2', remainingMinutes: 60 })];
+    const r = run(input({ existingBlocks, tasks, taskIds: [] }));
+    expect(r.keptBlockIds).toEqual(['a']);
+    expect(r.removedBlockIds).toEqual(['b']);
+    expect(blocksOf(r, 't2')).toHaveLength(1);
+  });
+
   it('keeps an in-progress block and plans around it', () => {
     const existingBlocks: ExistingBlock[] = [
       { id: 'now', taskId: 't1', start: at(0, '08:00'), end: at(0, '09:00'), status: 'active', createdBy: 'ai' },

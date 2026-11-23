@@ -160,27 +160,37 @@ export function schedule(input: ScheduleInput): ScheduleResult {
   const removedBlockIds: string[] = [];
   const replaceTasks = new Set<string>(input.taskIds ?? input.tasks.map((t) => t.id));
   const kept: ExistingBlock[] = [];
-  const sortedExisting = [...input.existingBlocks].sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
-  for (const b of sortedExisting) {
-    if (b.status === 'moved') continue;
-    const future = b.start >= input.now;
-    // Clashes with off/free time or a busy calendar event (e.g. a meeting added later) move the block.
-    const hitsHard = future
-      ? (hard.find((h) => overlaps(b, h)) ??
-        input.busy.map((e) => ({ ...e, label: e.label ?? 'a calendar event' })).find((e) => overlaps(b, e)))
-      : undefined;
-    const replaceable = b.createdBy === 'ai' && b.status === 'planned' && future;
-    if (replaceable && (input.taskIds === undefined || input.taskIds.includes(b.taskId) || hitsHard)) {
+  const sortedExisting = [...input.existingBlocks]
+    .filter((b) => b.status !== 'moved')
+    .sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
+  const busyLabeled = input.busy.map((e) => ({ ...e, label: e.label ?? 'a calendar event' }));
+  // Clashes with off/free time or a busy calendar event (e.g. a meeting added later) move the block.
+  const hardHit = (b: ExistingBlock) =>
+    b.start >= input.now ? (hard.find((h) => overlaps(b, h)) ?? busyLabeled.find((e) => overlaps(b, e))) : undefined;
+  const replaceable = (b: ExistingBlock) => b.createdBy === 'ai' && b.status === 'planned' && b.start >= input.now;
+  /** Time already taken by kept blocks: a re-placeable AI block never stays on top of one. */
+  const taken: Interval[] = [];
+  // Blocks the scheduler can't move (yours, in progress, done, past) go first so AI blocks yield to them.
+  for (const b of sortedExisting.filter((x) => !replaceable(x))) {
+    kept.push(b);
+    keptBlockIds.push(b.id);
+    if (OCCUPYING.includes(b.status)) taken.push(b);
+    const hit = hardHit(b);
+    if (hit) {
+      const title = tasksById.get(b.taskId)?.title ?? 'A block';
+      warnings.push(`"${title}" at ${formatWhen(b.start, tz)} overlaps ${hit.label}.`);
+    }
+  }
+  for (const b of sortedExisting.filter(replaceable)) {
+    const clash = hardHit(b) ?? taken.find((t) => overlaps(b, t));
+    if (input.taskIds === undefined || input.taskIds.includes(b.taskId) || clash) {
       removedBlockIds.push(b.id);
       replaceTasks.add(b.taskId);
       continue;
     }
     kept.push(b);
     keptBlockIds.push(b.id);
-    if (hitsHard) {
-      const title = tasksById.get(b.taskId)?.title ?? 'A block';
-      warnings.push(`"${title}" at ${formatWhen(b.start, tz)} overlaps ${hitsHard.label}.`);
-    }
+    taken.push(b);
   }
 
   // ---- Free time ---------------------------------------------------------

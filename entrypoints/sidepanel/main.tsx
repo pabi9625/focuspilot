@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
-import { ChevronDown, ChevronsDownUp, ChevronsUpDown, Send, Settings, SquarePen } from 'lucide-react';
+import { ChevronDown, Send, Settings, SquarePen } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { KV_KEYS, PendingCheckin } from '../../lib/background/state';
 import type { CheckinStatus } from '../../lib/db/schema';
@@ -13,7 +13,7 @@ import { openTab, urls } from '../../lib/ui/extension';
 import { ModePill } from '../../lib/ui/ModeToggle';
 import { mount } from '../../lib/ui/mount';
 import { ProgressBar } from '../../lib/ui/PlanBits';
-import { Strip, Tag } from '../../lib/ui/Strip';
+import { Strip } from '../../lib/ui/Strip';
 import { usePlan, type PlanBlock } from '../../lib/ui/usePlan';
 import { registerSidePanel } from '../../lib/ui/useSidePanel';
 
@@ -23,74 +23,31 @@ type HeaderProps = {
   mode?: 'on' | 'off';
   busy?: boolean;
   onMode?: (m: 'on' | 'off') => void;
-  /** Collapse / expand the Now + Up next area. */
-  collapsed?: boolean;
-  onToggleCollapsed?: () => void;
   /** Start a fresh conversation (older messages are no longer sent to the AI). */
   onNewChat?: () => void;
   newChatDisabled?: boolean;
 };
 
-function Header({ mode, busy, onMode, collapsed, onToggleCollapsed, onNewChat, newChatDisabled }: HeaderProps) {
-  const Toggle = collapsed ? ChevronsUpDown : ChevronsDownUp;
+const iconBtn =
+  'flex h-8 w-8 items-center justify-center rounded-input border border-line bg-surface hover:border-line-2 hover:bg-bg disabled:opacity-60';
+
+function Header({ mode, busy, onMode, onNewChat, newChatDisabled }: HeaderProps) {
   return (
     // Compact bar: the browser's side-pane title already shows the FocusPilot name and icon.
     <header className="flex shrink-0 items-center justify-between border-b border-line bg-surface px-4 py-2">
       <div className="flex items-center">{onMode && <ModePill mode={mode} disabled={busy} onChange={onMode} />}</div>
       <div className="flex items-center gap-2">
         {onNewChat && (
-          <button
-            type="button"
-            aria-label="New chat"
-            title="New chat"
-            disabled={newChatDisabled}
-            onClick={onNewChat}
-            className="flex h-8 w-8 items-center justify-center rounded-input border border-line bg-surface hover:border-line-2 hover:bg-bg disabled:opacity-60"
-          >
+          <button type="button" aria-label="New chat" title="New chat" disabled={newChatDisabled} onClick={onNewChat} className={iconBtn}>
             <SquarePen size={16} className="text-subtle" aria-hidden="true" />
           </button>
         )}
-        {onToggleCollapsed && (
-          <button
-            type="button"
-            aria-label={collapsed ? 'Show current and next block' : 'Hide current and next block'}
-            aria-expanded={!collapsed}
-            aria-controls="fp-now-area"
-            title={collapsed ? 'Show plan' : 'Hide plan'}
-            onClick={onToggleCollapsed}
-            className="flex h-8 w-8 items-center justify-center rounded-input border border-line bg-surface hover:border-line-2 hover:bg-bg"
-          >
-            <Toggle size={16} className="text-subtle" aria-hidden="true" />
-          </button>
-        )}
-        <button
-          type="button"
-          aria-label="Settings"
-          onClick={() => void openTab(urls.options())}
-          className="flex h-8 w-8 items-center justify-center rounded-input border border-line bg-surface hover:border-line-2 hover:bg-bg"
-        >
+        <button type="button" aria-label="Settings" title="Settings" onClick={() => void openTab(urls.options())} className={iconBtn}>
           <Settings size={16} className="text-subtle" aria-hidden="true" />
         </button>
       </div>
     </header>
   );
-}
-
-/** Per-device UI preference (not data): whether the top area is collapsed. */
-const COLLAPSED_KEY = 'focuspilot.sidepanel.collapsed';
-function readCollapsed(): boolean {
-  try {
-    return localStorage.getItem(COLLAPSED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-function writeCollapsed(v: boolean) {
-  try {
-    localStorage.setItem(COLLAPSED_KEY, v ? '1' : '0');
-  } catch {
-    // storage unavailable — keep it for this session only
-  }
 }
 
 function nextCheckinAt(block: PlanBlock, intervalMinutes: number, now: number): number {
@@ -133,16 +90,8 @@ function SidePanelBody({ session }: { session: Session }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingCheckin | null>(null);
-  const [collapsed, setCollapsed] = useState(readCollapsed);
-  const toggleCollapsed = () =>
-    setCollapsed((c) => {
-      writeCollapsed(!c);
-      return !c;
-    });
-  // Opened from a check-in notification → show the check-in buttons even if the area was hidden.
-  useEffect(() => {
-    if (pending) setCollapsed(false);
-  }, [pending]);
+  /** The user's tap on the status line; null = follow whether a check-in needs an answer. */
+  const [expandOverride, setExpandOverride] = useState<boolean | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const tz = plan.timezone;
 
@@ -153,6 +102,9 @@ function SidePanelBody({ session }: { session: Session }) {
       if (p.success && Date.now() - p.data.at < 30 * 60_000) setPending(p.data);
     });
   }, [plan.blocks]);
+
+  // Follow "needs an answer" again whenever the block or pending check-in changes.
+  useEffect(() => setExpandOverride(null), [pending?.blockId, plan.current?.id]);
 
   const pendingBlock = pending ? plan.blocks.find((b) => b.id === pending.blockId && (b.status === 'planned' || b.status === 'active')) : undefined;
   const focus = plan.current ?? pendingBlock ?? null;
@@ -232,14 +184,33 @@ function SidePanelBody({ session }: { session: Session }) {
   const mode = plan.profile?.mode;
   const offUntil = plan.profile?.off_until ? Date.parse(plan.profile.off_until) : null;
 
+  const missed = mode === 'off' ? [] : plan.missed.filter((b) => b.id !== focus?.id);
+  // Grow into the full check-in card only when something needs an answer (or the user tapped the line).
+  const needsAnswer = mode !== 'off' && (!!pendingBlock || (!!focus && plan.now >= focus.end) || missed.length > 0);
+  const expandable = mode !== 'off' && (!!focus || missed.length > 0 || (!!plan.upNext && !!plan.inFreeTime));
+  const expanded = expandable && (expandOverride ?? needsAnswer);
+
+  const statusLine: StatusLineContent =
+    mode === 'off'
+      ? { label: 'Off', text: offUntil ? `until ${formatDayTime(offUntil, tz, plan.now)}` : 'until you switch back on', tone: 'off' }
+      : plan.loading && !plan.profile
+        ? { label: 'Now', text: 'Loading…', tone: 'idle' }
+        : focus && plan.now < focus.end
+          ? { label: 'Now', text: focus.title, meta: `${formatDuration((focus.end - plan.now) / 60_000)} left`, tone: 'now' }
+          : focus
+            ? { label: 'Just ended', text: focus.title, meta: 'Check in', tone: 'now' }
+            : plan.inFreeTime
+              ? { label: 'Free time', text: plan.inFreeTime, tone: 'free' }
+              : plan.upNext
+                ? { label: 'Up next', text: plan.upNext.title, meta: formatDayTime(plan.upNext.start, tz, plan.now), tone: 'idle' }
+                : { label: 'Now', text: 'Nothing scheduled', tone: 'idle' };
+
   return (
     <>
       <Header
         mode={mode}
         busy={busy || plan.loading}
         onMode={(m) => void onMode(m)}
-        collapsed={collapsed}
-        onToggleCollapsed={toggleCollapsed}
         onNewChat={() => {
           setCheckinFor(null);
           void chat.newChat();
@@ -247,111 +218,75 @@ function SidePanelBody({ session }: { session: Session }) {
         newChatDisabled={chat.sending || !chat.messages.length}
       />
 
-      {collapsed && (
-        <CollapsedBar
-          label={mode === 'off' ? 'Off' : focus ? (plan.now < focus.end ? 'Now' : 'Just ended') : plan.inFreeTime ? 'Free time' : plan.upNext ? 'Up next' : 'Now'}
-          text={
-            mode === 'off'
-              ? "You're offline"
-              : focus
-                ? `${focus.title} · ${formatTimeRange(focus.start, focus.end, tz)}`
-                : plan.inFreeTime || (plan.upNext ? `${formatDayTime(plan.upNext.start, tz, plan.now)} · ${plan.upNext.title}` : 'Nothing scheduled')
-          }
-          attention={mode !== 'off' && !!focus}
-          onExpand={toggleCollapsed}
-        />
+      <StatusLine
+        mode={mode}
+        line={statusLine}
+        expanded={expanded}
+        expandable={expandable}
+        busy={busy}
+        onToggle={() => setExpandOverride(!expanded)}
+        onBackOn={() => void onMode('on')}
+      />
+
+      {!expanded && (notice || plan.error) && (
+        <p
+          role={plan.error ? 'alert' : 'status'}
+          className={`m-0 shrink-0 border-b border-line bg-surface px-4 py-2 text-xs ${plan.error ? 'text-warn-ink' : 'text-ink-3'}`}
+        >
+          {plan.error ?? notice}
+        </p>
       )}
 
-      <div id="fp-now-area" hidden={collapsed} className="shrink-0 border-b border-line pb-3">
-        {mode === 'off' ? (
-          <section className="card mx-4 mt-3.5 flex flex-col gap-2.5 p-4">
-            <h2 className="m-0 font-display text-[22px] font-semibold leading-tight">You're offline</h2>
-            <span className="text-xs text-subtle">
-              {offUntil ? `No check-ins until ${formatDayTime(offUntil, tz, plan.now)}.` : 'No check-ins until you switch back on.'}
-            </span>
-            <button type="button" className="btn-primary" disabled={busy} onClick={() => void onMode('on')}>
-              I'm back on
-            </button>
-          </section>
-        ) : focus ? (
-          <div className="mx-4 mt-3.5 flex flex-col gap-3">
-            <Strip
-              size="lg"
-              state={plan.now < focus.end ? 'now' : 'planned'}
-              aria-label="Current block"
-              times={[formatTime(focus.start, tz), formatTime(focus.end, tz)]}
-              title={focus.title}
-              aside={
-                <>
-                  <Tag tone={plan.now < focus.end ? 'now' : 'neutral'}>{plan.now < focus.end ? 'Now' : 'Just ended'}</Tag>
-                  <span className="text-xs text-subtle">{focus.category}</span>
-                </>
-              }
-            >
-              <div className="mt-1 flex flex-col gap-1.5">
-                <ProgressBar value={(plan.now - focus.start) / (focus.end - focus.start)} live={plan.now < focus.end} />
-                <span className="text-[13px] text-subtle">
-                  {plan.now < focus.end
-                    ? `${formatDuration((focus.end - plan.now) / 60_000)} left, next check-in at ${formatTime(nextCheckinAt(focus, plan.settings.checkinIntervalMinutes, plan.now), tz)}`
-                    : 'How did it go?'}
-                </span>
-              </div>
-            </Strip>
-            <div className="font-display text-[17px] font-semibold">{plan.now < focus.end ? 'Are you on it?' : 'Did you finish?'}</div>
-            <CheckinButtons disabled={busy} onAnswer={(s) => void answer(focus, s)} onSomethingElse={() => somethingElse(focus)} />
-            {notice && (
-              <p className="m-0 text-[13px] text-ink-3" role="status">
-                {notice}
-              </p>
-            )}
-          </div>
-        ) : (
-          <section className="card mx-4 mt-3.5 flex flex-col gap-1.5 p-4">
-            <span className={`label ${plan.inFreeTime ? 'text-free-ink' : 'text-muted'}`}>{plan.inFreeTime ? 'Free time' : 'Right now'}</span>
-            <h2 className="m-0 font-display text-[22px] font-semibold leading-tight">
-              {plan.loading ? 'Loading…' : plan.inFreeTime ? plan.inFreeTime : 'Nothing scheduled right now'}
-            </h2>
-            {notice && (
-              <p className="m-0 text-xs text-ink-3" role="status">
-                {notice}
-              </p>
-            )}
-            {plan.error && (
-              <p role="alert" className="m-0 text-xs text-warn-ink">
-                {plan.error}
-              </p>
-            )}
-          </section>
-        )}
+      {expanded && (
+        <div id="fp-now-area" className="flex shrink-0 flex-col gap-3 border-b border-line bg-surface px-4 pb-3.5 pt-1">
+          {focus && (
+            <div className="flex flex-col gap-3">
+              {plan.now < focus.end && (
+                <div className="flex flex-col gap-1.5">
+                  <ProgressBar value={(plan.now - focus.start) / (focus.end - focus.start)} live />
+                  <span className="text-[13px] text-subtle">
+                    {formatTimeRange(focus.start, focus.end, tz)} · next check-in at{' '}
+                    {formatTime(nextCheckinAt(focus, plan.settings.checkinIntervalMinutes, plan.now), tz)}
+                  </span>
+                </div>
+              )}
+              <div className="font-display text-[17px] font-semibold">{plan.now < focus.end ? 'Are you on it?' : 'Did you finish?'}</div>
+              <CheckinButtons disabled={busy} onAnswer={(s) => void answer(focus, s)} onSomethingElse={() => somethingElse(focus)} />
+            </div>
+          )}
 
-        {plan.upNext && mode !== 'off' && (
-          <div className="mx-4 mt-2.5 flex flex-col gap-1">
-            <span className="label text-muted">Up next</span>
-            <Strip
-              state="planned"
-              aria-label="Up next"
-              times={[formatTime(plan.upNext.start, tz)]}
-              title={plan.upNext.title}
-              aside={
-                <>
-                  {formatDay(plan.upNext.start, tz, plan.now) !== 'Today' && (
-                    <span className="whitespace-nowrap text-xs font-semibold text-ink-2">{formatDay(plan.upNext.start, tz, plan.now)}</span>
-                  )}
-                  <span className="whitespace-nowrap text-xs text-subtle">{formatDuration((plan.upNext.end - plan.upNext.start) / 60_000)}</span>
-                </>
-              }
-            />
-          </div>
-        )}
+          {notice && (
+            <p className="m-0 text-[13px] text-ink-3" role="status">
+              {notice}
+            </p>
+          )}
 
-        {plan.missed.filter((b) => b.id !== focus?.id).length > 0 && mode !== 'off' && (
-          <section className="card mx-4 mt-2.5 flex flex-col gap-2.5 border-warn-line p-3.5" aria-label="Catch up">
-            <span className="text-sm font-semibold">
-              You missed {plan.missed.length} check-in{plan.missed.length === 1 ? '' : 's'}. What did you get done?
-            </span>
-            {plan.missed
-              .filter((b) => b.id !== focus?.id)
-              .map((b) => (
+          {plan.upNext && (focus || plan.inFreeTime) && (
+            <div className="flex flex-col gap-1">
+              <span className="label text-muted">Up next</span>
+              <Strip
+                state="planned"
+                aria-label="Up next"
+                times={[formatTime(plan.upNext.start, tz)]}
+                title={plan.upNext.title}
+                aside={
+                  <>
+                    {formatDay(plan.upNext.start, tz, plan.now) !== 'Today' && (
+                      <span className="whitespace-nowrap text-xs font-semibold text-ink-2">{formatDay(plan.upNext.start, tz, plan.now)}</span>
+                    )}
+                    <span className="whitespace-nowrap text-xs text-subtle">{formatDuration((plan.upNext.end - plan.upNext.start) / 60_000)}</span>
+                  </>
+                }
+              />
+            </div>
+          )}
+
+          {missed.length > 0 && (
+            <section className="card flex flex-col gap-2.5 border-warn-line p-3.5" aria-label="Catch up">
+              <span className="text-sm font-semibold">
+                You missed {missed.length} check-in{missed.length === 1 ? '' : 's'}. What did you get done?
+              </span>
+              {missed.map((b) => (
                 <div key={b.id} className="flex flex-col gap-1.5">
                   <span className="text-[13px] text-ink-2">
                     <strong className="figure text-sm">{formatTimeRange(b.start, b.end, tz)}</strong> {b.title}
@@ -369,9 +304,10 @@ function SidePanelBody({ session }: { session: Session }) {
                   </div>
                 </div>
               ))}
-          </section>
-        )}
-      </div>
+            </section>
+          )}
+        </div>
+      )}
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         <ChatThread
@@ -423,22 +359,67 @@ function SidePanelBody({ session }: { session: Session }) {
   );
 }
 
-/** One-line summary shown when the top area is hidden. Highlighted while a block is running. */
-function CollapsedBar({ label, text, attention, onExpand }: { label: string; text: string; attention: boolean; onExpand: () => void }) {
+type StatusLineContent = { label: string; text: string; meta?: string; tone: 'now' | 'free' | 'idle' | 'off' };
+
+const DOT: Record<StatusLineContent['tone'], string> = {
+  now: 'bg-beacon animate-beacon',
+  free: 'bg-free-ink',
+  idle: 'bg-line-2',
+  off: 'bg-subtle',
+};
+
+const LABEL: Record<StatusLineContent['tone'], string> = {
+  now: 'text-beacon-ink',
+  free: 'text-free-ink',
+  idle: 'text-subtle',
+  off: 'text-subtle',
+};
+
+type StatusLineProps = {
+  mode: 'on' | 'off' | undefined;
+  line: StatusLineContent;
+  expanded: boolean;
+  expandable: boolean;
+  busy: boolean;
+  onToggle: () => void;
+  onBackOn: () => void;
+};
+
+/** One slim status line under the header. Tapping it shows the check-in buttons, up next and missed check-ins. */
+function StatusLine({ mode, line, expanded, expandable, busy, onToggle, onBackOn }: StatusLineProps) {
+  const content = (
+    <>
+      <span className={`h-2 w-2 shrink-0 rounded-full ${DOT[line.tone]}`} aria-hidden="true" />
+      <span className={`label shrink-0 ${LABEL[line.tone]}`}>{line.label}</span>
+      <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{line.text}</span>
+      {line.meta && <span className="shrink-0 whitespace-nowrap text-xs text-subtle">{line.meta}</span>}
+    </>
+  );
   return (
-    <button
-      type="button"
-      onClick={onExpand}
-      aria-controls="fp-now-area"
-      aria-expanded={false}
-      className={`flex shrink-0 items-center gap-2.5 border-b px-4 py-2.5 text-left ${attention ? 'border-beacon-line bg-beacon-soft' : 'border-line bg-surface'} hover:bg-bg`}
-    >
-      {attention && <span className="h-2 w-2 shrink-0 animate-beacon rounded-full bg-beacon" aria-hidden="true" />}
-      <span className={`label shrink-0 ${attention ? 'text-beacon-ink' : 'text-subtle'}`}>{label}</span>
-      <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{text}</span>
-      {attention && <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-beacon-ink">Check in</span>}
-      <ChevronDown size={16} className="shrink-0 text-subtle" aria-hidden="true" />
-    </button>
+    <div className={`flex min-h-[44px] shrink-0 items-center gap-2 bg-surface px-4 ${expanded ? '' : 'border-b border-line'}`}>
+      {expandable ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={expanded}
+          aria-controls="fp-now-area"
+          title={expanded ? 'Hide check-in' : 'Show check-in'}
+          className="-mx-1.5 flex min-w-0 flex-1 items-center gap-2.5 rounded-input px-1.5 py-2 text-left hover:bg-bg"
+        >
+          {content}
+          <ChevronDown size={16} className={`shrink-0 text-subtle transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </button>
+      ) : (
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 py-2" role="status">
+          {content}
+        </div>
+      )}
+      {mode === 'off' && (
+        <button type="button" onClick={onBackOn} disabled={busy} className="btn-secondary h-8 min-h-0 shrink-0 px-3 text-[13px]">
+          I'm back on
+        </button>
+      )}
+    </div>
   );
 }
 

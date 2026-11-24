@@ -20,10 +20,11 @@ export function AppShell({ active, children }: { active: NavKey; children: React
   const chat = useSidePanelToggle();
   const ChatIcon = chat.open ? PanelRightClose : MessageSquare;
   return (
-    <div className="flex min-h-screen flex-wrap bg-bg text-ink">
+    <div className="flex min-h-screen flex-col bg-bg text-ink md:flex-row">
+      {/* Stacks above the content at phone width; from tablet up it stays pinned while the page scrolls. */}
       <nav
         aria-label="Main"
-        className="flex w-full flex-col gap-1 border-b border-line bg-surface px-4 py-5 sm:w-auto sm:max-w-[260px] sm:flex-[1_1_220px] sm:border-b-0 sm:border-r"
+        className="flex w-full flex-col gap-1 border-b border-line bg-surface px-4 py-5 md:sticky md:top-0 md:h-screen md:w-[240px] md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r"
       >
         <div className="flex items-center justify-between gap-2 px-2 pb-5 pt-1">
           <Logo size={32} />
@@ -60,7 +61,7 @@ export function AppShell({ active, children }: { active: NavKey; children: React
           );
         })}
       </nav>
-      <main className="min-w-0 flex-[999_1_480px] p-5 sm:p-8">{children}</main>
+      <main className="min-w-0 flex-1 p-5 sm:p-8">{children}</main>
     </div>
   );
 }

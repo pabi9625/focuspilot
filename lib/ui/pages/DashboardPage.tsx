@@ -62,7 +62,7 @@ export function DashboardPage() {
   })();
 
   return (
-    <div className="flex max-w-[1100px] flex-col gap-5">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="m-0 font-display text-[34px] font-bold leading-none tracking-tight">{period === 'week' ? 'This week' : 'Last 30 days'}</h1>
@@ -147,7 +147,8 @@ function DashboardBody({ data, period }: { data: Data; period: Period }) {
         ))}
       </div>
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(420px,100%),1fr))] gap-3">
+      {/* Four cards: an even 2 × 2 on wide screens (auto-fit left one card alone on its row). */}
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
         <section className="card flex flex-col gap-3.5 p-[18px]" aria-labelledby="pvd">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="pvd" className="m-0 font-display text-[19px] font-semibold">

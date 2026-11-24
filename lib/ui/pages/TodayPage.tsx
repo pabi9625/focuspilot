@@ -44,7 +44,7 @@ export function TodayPage() {
   for (const c of checkins) if (c.actual_minutes !== null && (c.status === 'done' || c.status === 'partial')) actual.set(c.block_id, c.actual_minutes);
 
   return (
-    <div className="flex max-w-[1100px] flex-col gap-5">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
         <h1 className="m-0 font-display text-[34px] font-bold leading-none tracking-tight">Today</h1>
         <span className="text-[15px] text-subtle">

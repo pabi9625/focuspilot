@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
-import { ChevronDown, ChevronsDownUp, ChevronsUpDown, Send, Settings } from 'lucide-react';
+import { ChevronDown, ChevronsDownUp, ChevronsUpDown, Send, Settings, SquarePen } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { KV_KEYS, PendingCheckin } from '../../lib/background/state';
 import type { CheckinStatus } from '../../lib/db/schema';
@@ -26,15 +26,30 @@ type HeaderProps = {
   /** Collapse / expand the Now + Up next area. */
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
+  /** Start a fresh conversation (older messages are no longer sent to the AI). */
+  onNewChat?: () => void;
+  newChatDisabled?: boolean;
 };
 
-function Header({ mode, busy, onMode, collapsed, onToggleCollapsed }: HeaderProps) {
+function Header({ mode, busy, onMode, collapsed, onToggleCollapsed, onNewChat, newChatDisabled }: HeaderProps) {
   const Toggle = collapsed ? ChevronsUpDown : ChevronsDownUp;
   return (
     // Compact bar: the browser's side-pane title already shows the FocusPilot name and icon.
     <header className="flex shrink-0 items-center justify-between border-b border-line bg-surface px-4 py-2">
       <div className="flex items-center">{onMode && <ModePill mode={mode} disabled={busy} onChange={onMode} />}</div>
       <div className="flex items-center gap-2">
+        {onNewChat && (
+          <button
+            type="button"
+            aria-label="New chat"
+            title="New chat"
+            disabled={newChatDisabled}
+            onClick={onNewChat}
+            className="flex h-8 w-8 items-center justify-center rounded-input border border-line bg-surface hover:border-line-2 hover:bg-bg disabled:opacity-60"
+          >
+            <SquarePen size={16} className="text-subtle" aria-hidden="true" />
+          </button>
+        )}
         {onToggleCollapsed && (
           <button
             type="button"
@@ -219,7 +234,18 @@ function SidePanelBody({ session }: { session: Session }) {
 
   return (
     <>
-      <Header mode={mode} busy={busy || plan.loading} onMode={(m) => void onMode(m)} collapsed={collapsed} onToggleCollapsed={toggleCollapsed} />
+      <Header
+        mode={mode}
+        busy={busy || plan.loading}
+        onMode={(m) => void onMode(m)}
+        collapsed={collapsed}
+        onToggleCollapsed={toggleCollapsed}
+        onNewChat={() => {
+          setCheckinFor(null);
+          void chat.newChat();
+        }}
+        newChatDisabled={chat.sending || !chat.messages.length}
+      />
 
       {collapsed && (
         <CollapsedBar

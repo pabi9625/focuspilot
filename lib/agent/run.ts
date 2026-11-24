@@ -7,11 +7,11 @@ import {
   stream,
   type KeyStore,
   type LanguageModel,
-  type ModelMessage,
 } from '../llm';
 import { addLocalDays, DAY, localDateOf, zonedToUtc } from '../time';
 import { learnedSummary } from '../learning/learn';
 import { readLearning } from '../learning/run';
+import { HISTORY_FETCH, selectHistory } from './history';
 import { buildSystemPrompt } from './prompt';
 import { buildTools, UNCOUNTED_TOOLS, type ChangeItem } from './tools';
 
@@ -37,23 +37,18 @@ export type AgentEvent =
   | { type: 'done'; message: MessageRow | null };
 
 export const NO_MODEL_MESSAGE = 'Add an AI provider and choose an agent model in Settings to start chatting.';
-const HISTORY_LIMIT = 20;
 
 export type RunOptions = {
   repo: Repo;
   userText: string;
+  /** Start of the current chat (ms, set by "New chat"); earlier messages aren't sent to the model. */
+  chatSince?: number | null;
   now?: () => number;
   abortSignal?: AbortSignal;
   keyStore?: KeyStore;
   /** Test seam. */
   model?: LanguageModel;
 };
-
-function historyToMessages(rows: MessageRow[]): ModelMessage[] {
-  return rows
-    .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content.trim())
-    .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
-}
 
 /** One chat turn: save the user message, stream the agent, save the reply. */
 export async function* runAgentTurn(opts: RunOptions): AsyncGenerator<AgentEvent> {
@@ -68,10 +63,10 @@ export async function* runAgentTurn(opts: RunOptions): AsyncGenerator<AgentEvent
     return;
   }
 
-  const history = await repo.listRecentMessages(HISTORY_LIMIT);
+  const t = now();
+  const history = selectHistory(await repo.listRecentMessages(HISTORY_FETCH), { since: opts.chatSince ?? null, now: t });
   await repo.insertMessage({ role: 'user', content: opts.userText, tool_calls: null });
 
-  const t = now();
   const profile = await repo.getProfile();
   const tz = profile.timezone;
   const dayStart = zonedToUtc(localDateOf(t, tz), 0, tz);
@@ -91,7 +86,7 @@ export async function* runAgentTurn(opts: RunOptions): AsyncGenerator<AgentEvent
     config,
     modelId: role?.modelId ?? 'test',
     system,
-    messages: [...historyToMessages(history), { role: 'user', content: opts.userText }],
+    messages: [...history, { role: 'user', content: opts.userText }],
     tools: buildTools({ repo, now }),
     maxToolCalls: 6,
     uncountedTools: UNCOUNTED_TOOLS,

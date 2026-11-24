@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { runAgentTurn, ToolTrace, NO_MODEL_MESSAGE } from '../../agent/run';
 import type { ChangeItem } from '../../agent/tools';
+import { KV_KEYS } from '../../background/state';
+import { idbKV, type KV } from '../../local/kv';
 import type { Repo } from '../../db/repo';
 import type { MessageRow } from '../../db/schema';
 import { noteActivity } from '../actions';
@@ -37,7 +39,17 @@ export function toChatMessage(row: MessageRow): ChatMessage | null {
   };
 }
 
-export function useChat(repo: Repo, enabled: boolean) {
+/** Start of the current chat (ms), or null when the user never pressed "New chat". */
+async function readChatSince(kv: KV): Promise<number | null> {
+  try {
+    const v = await kv.get<unknown>(KV_KEYS.chatSince);
+    return typeof v === 'number' && Number.isFinite(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export function useChat(repo: Repo, enabled: boolean, kv: KV = idbKV) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sending, setSending] = useState(false);
   const [needsModel, setNeedsModel] = useState(false);
@@ -46,12 +58,17 @@ export function useChat(repo: Repo, enabled: boolean) {
   const reload = useCallback(async () => {
     if (!enabled) return;
     try {
-      const rows = await repo.listRecentMessages(60);
-      setMessages(rows.map(toChatMessage).filter((m): m is ChatMessage => m !== null));
+      const [rows, since] = await Promise.all([repo.listRecentMessages(60), readChatSince(kv)]);
+      setMessages(
+        rows
+          .filter((r) => since == null || Date.parse(r.created_at) >= since)
+          .map(toChatMessage)
+          .filter((m): m is ChatMessage => m !== null),
+      );
     } catch {
       // keep what we have (offline)
     }
-  }, [repo, enabled]);
+  }, [repo, enabled, kv]);
 
   useEffect(() => {
     void reload();
@@ -77,7 +94,12 @@ export function useChat(repo: Repo, enabled: boolean) {
       let changed = false;
       let noModel = false;
       try {
-        for await (const e of runAgentTurn({ repo, userText: trimmed, abortSignal: controller.signal })) {
+        for await (const e of runAgentTurn({
+          repo,
+          userText: trimmed,
+          chatSince: await readChatSince(kv),
+          abortSignal: controller.signal,
+        })) {
           if (e.type === 'text') update((m) => ({ ...m, text: m.text + e.text }));
           else if (e.type === 'changes') {
             changed = true;
@@ -103,10 +125,21 @@ export function useChat(repo: Repo, enabled: boolean) {
       if (!noModel) void reload();
       return { changed, noModel };
     },
-    [repo, sending, reload],
+    [repo, sending, reload, kv],
   );
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
 
-  return { messages, sending, send, stop, reload, needsModel };
+  /** Start a fresh conversation: older messages stay saved but are hidden and no longer sent to the AI. */
+  const newChat = useCallback(async () => {
+    if (sending) return;
+    try {
+      await kv.set(KV_KEYS.chatSince, Date.now());
+    } catch {
+      // storage unavailable — still clear the view
+    }
+    setMessages([]);
+  }, [kv, sending]);
+
+  return { messages, sending, send, stop, reload, needsModel, newChat };
 }

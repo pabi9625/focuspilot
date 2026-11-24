@@ -6,7 +6,7 @@ type Props = { mode: Mode | undefined; disabled?: boolean; onChange: (mode: Mode
 /** Popup On/Off segmented control (popup.dc.html). */
 export function ModeSegmented({ mode, disabled, onChange }: Props) {
   return (
-    <div role="group" aria-label="Mode" className="flex rounded-full bg-fill p-[3px]">
+    <div role="group" aria-label="Mode" className="flex rounded-full border border-line bg-bg p-[3px]">
       {(['on', 'off'] as const).map((m) => {
         const pressed = mode === m;
         return (
@@ -38,10 +38,10 @@ export function ModePill({ mode, disabled, onChange }: Props) {
       disabled={disabled || mode === undefined}
       onClick={() => onChange(on ? 'off' : 'on')}
       className={`flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold disabled:cursor-not-allowed ${
-        on ? 'border-partly bg-primary-soft text-primary-ink' : 'border-line-2 bg-fill text-muted'
+        on ? 'border-primary bg-primary text-surface' : 'border-line-2 bg-surface text-muted'
       }`}
     >
-      <span className={`h-2 w-2 rounded-full ${on ? 'bg-primary' : 'bg-subtle'}`} aria-hidden="true" />
+      <span className={`h-2 w-2 rounded-full ${on ? 'bg-beacon' : 'bg-subtle'}`} aria-hidden="true" />
       {on ? 'On' : 'Off'}
     </button>
   );

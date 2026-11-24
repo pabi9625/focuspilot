@@ -34,8 +34,8 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
 /** Pill colours for block statuses (dashboard.dc.html "Today"). */
 export const STATUS_PILL: Record<string, string> = {
   Done: 'bg-primary-soft text-primary-ink',
-  Partly: 'bg-fill text-ink-3',
-  'In progress': 'bg-primary text-surface',
+  Partly: 'bg-planned text-primary-ink',
+  'In progress': 'bg-beacon-soft text-beacon-ink',
   Planned: 'bg-fill text-ink-3',
   Protected: 'bg-free-soft text-free-ink',
   Skipped: 'bg-warn-soft text-warn-ink',

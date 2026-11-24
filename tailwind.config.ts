@@ -15,16 +15,21 @@ export default {
         'heat-scale': `linear-gradient(90deg, ${colors.fill}, ${colors.primary.DEFAULT})`,
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        display: ['"Space Grotesk"', 'Inter', 'sans-serif'],
+        sans: ['Barlow', 'system-ui', 'sans-serif'],
+        display: ['"Barlow Semi Condensed"', 'Barlow', 'sans-serif'],
       },
       borderRadius: {
-        card: '14px',
-        btn: '10px',
-        input: '8px',
+        card: '12px',
+        btn: '8px',
+        input: '6px',
+        strip: '6px',
+        soft: '16px',
       },
-      letterSpacing: {
-        caps: '0.06em',
+      keyframes: {
+        beacon: { '0%, 100%': { opacity: '1' }, '50%': { opacity: '0.45' } },
+      },
+      animation: {
+        beacon: 'beacon 2.4s ease-in-out infinite',
       },
       minHeight: {
         touch: '44px',

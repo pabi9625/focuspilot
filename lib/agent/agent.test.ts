@@ -4,6 +4,7 @@ import type { ZodType } from 'zod';
 import { MemoryRepo } from '../db/memory-repo';
 import { KeyStore, type StorageArea } from '../llm';
 import { addLocalDays, localParts, parseHHMM, zonedToUtc } from '../time';
+import { HISTORY, selectHistory } from './history';
 import { buildSystemPrompt, memorySummary } from './prompt';
 import { NO_MODEL_MESSAGE, runAgentTurn, ToolTrace, trimOldMessages, type AgentEvent } from './run';
 import { buildTools } from './tools';
@@ -354,5 +355,34 @@ describe('system prompt', () => {
     }));
     expect(memorySummary(many).length).toBeLessThanOrEqual(3200);
     expect(memorySummary([])).toBe('- nothing saved yet');
+  });
+});
+
+describe('chat history selection', () => {
+  const T0 = Date.parse('2026-11-16T08:00:00Z');
+  const row = (i: number, minutesAgo: number, role: 'user' | 'assistant' = i % 2 ? 'assistant' : 'user', content = `m${i}`) =>
+    ({ id: `id${i}`, user_id: 'u', role, content, tool_calls: null, created_at: new Date(T0 - minutesAgo * 60_000).toISOString() }) as never;
+
+  it('keeps only the most recent messages', () => {
+    const rows = Array.from({ length: 12 }, (_, i) => row(i, 12 - i));
+    const out = selectHistory(rows, { now: T0 });
+    expect(out.length).toBeLessThanOrEqual(HISTORY.maxMessages);
+    expect(out.at(-1)?.content).toBe('m11');
+    expect(out[0]?.role).toBe('user');
+  });
+
+  it('drops messages before "New chat" and before a long idle gap', () => {
+    const rows = [row(0, 600), row(1, 599), row(2, 10), row(3, 9), row(4, 2), row(5, 1)];
+    expect(selectHistory(rows, { now: T0 }).map((m) => m.content)).toEqual(['m2', 'm3', 'm4', 'm5']);
+    expect(selectHistory(rows, { now: T0, since: T0 - 5 * 60_000 }).map((m) => m.content)).toEqual(['m4', 'm5']);
+  });
+
+  it('clips long messages and respects the total budget', () => {
+    const long = 'x'.repeat(5000);
+    const rows = Array.from({ length: 8 }, (_, i) => row(i, 8 - i, undefined, long));
+    const out = selectHistory(rows, { now: T0 });
+    const total = out.reduce((n, m) => n + String(m.content).length, 0);
+    expect(total).toBeLessThanOrEqual(HISTORY.maxTotalChars);
+    expect(out.every((m) => String(m.content).length <= HISTORY.maxCharsPerMessage)).toBe(true);
   });
 });

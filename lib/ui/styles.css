@@ -1,10 +1,9 @@
 /* Fonts are bundled (no remote stylesheets — strict CSP, REQUIREMENTS.md §9). */
-@import '@fontsource/inter/latin-400.css';
-@import '@fontsource/inter/latin-500.css';
-@import '@fontsource/inter/latin-600.css';
-@import '@fontsource/space-grotesk/latin-500.css';
-@import '@fontsource/space-grotesk/latin-600.css';
-@import '@fontsource/space-grotesk/latin-700.css';
+@import '@fontsource/barlow/latin-400.css';
+@import '@fontsource/barlow/latin-500.css';
+@import '@fontsource/barlow/latin-600.css';
+@import '@fontsource/barlow-semi-condensed/latin-600.css';
+@import '@fontsource/barlow-semi-condensed/latin-700.css';
 
 @tailwind base;
 @tailwind components;
@@ -12,7 +11,7 @@
 
 @layer base {
   body {
-    @apply m-0 bg-bg font-sans text-ink antialiased;
+    @apply m-0 bg-bg font-sans text-[15px] text-ink antialiased;
   }
   a {
     @apply text-primary hover:text-primary-ink;
@@ -20,23 +19,41 @@
   button {
     font-family: inherit;
   }
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-primary;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
 }
 
 @layer components {
-  /* Small caps-style labels: 11–12px, 600, 0.06em, uppercase */
-  .label-caps {
-    @apply text-[11px] font-semibold uppercase tracking-caps;
+  /* Small sentence-case labels: 12px, 600. */
+  .label {
+    @apply text-xs font-semibold;
+  }
+  /* Times and numbers: condensed, tabular — the departure-board voice. */
+  .figure {
+    @apply font-display font-semibold tabular-nums;
   }
   .card {
     @apply rounded-card border border-line bg-surface;
   }
   .btn-primary {
-    @apply inline-flex h-touch items-center justify-center gap-2 rounded-btn border-0 bg-primary px-4 text-sm font-semibold text-surface hover:bg-primary-ink disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex h-touch items-center justify-center gap-2 rounded-btn border-0 bg-primary px-4 text-[15px] font-semibold text-surface hover:bg-primary-ink disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-secondary {
-    @apply inline-flex h-touch items-center justify-center gap-2 rounded-btn border border-line-2 bg-surface px-4 text-sm font-medium text-ink hover:bg-fill disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex h-touch items-center justify-center gap-2 rounded-btn border border-line-2 bg-surface px-4 text-[15px] font-medium text-ink hover:border-ink-3 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-warn {
+    @apply inline-flex h-touch items-center justify-center gap-2 rounded-btn border border-warn-line bg-warn-soft px-4 text-[15px] font-semibold text-warn-ink hover:border-warn disabled:cursor-not-allowed disabled:opacity-60;
   }
   .input {
-    @apply h-touch w-full rounded-btn border border-line-2 bg-surface px-3 text-sm text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary-soft;
+    @apply h-touch w-full rounded-btn border border-line-2 bg-surface px-3 text-[15px] text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary-soft;
   }
 }

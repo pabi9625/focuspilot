@@ -83,7 +83,7 @@ export function CalendarsSection() {
   return (
     <section id="calendars" className="card flex flex-col gap-3 p-5" aria-labelledby="calendars-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="calendars-title" className="m-0 text-lg font-semibold">
+        <h2 id="calendars-title" className="m-0 font-display text-[22px] font-semibold leading-tight">
           Calendars
         </h2>
         {(clientId || msId) && (
@@ -127,7 +127,7 @@ export function CalendarsSection() {
             type="button"
             aria-haspopup="menu"
             aria-expanded={menu === a.id}
-            className="h-9 rounded-input border border-line-2 bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-fill"
+            className="h-9 rounded-input border border-line-2 bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-bg"
             onClick={() => setMenu(menu === a.id ? null : a.id)}
           >
             {busy === a.id ? 'Working…' : 'Manage'}
@@ -135,14 +135,14 @@ export function CalendarsSection() {
           {menu === a.id && (
             <div role="menu" className="absolute right-0 top-12 z-10 flex min-w-[220px] flex-col rounded-btn border border-line bg-surface p-1 shadow-lg">
               {!a.is_primary && a.provider === 'google' && (
-                <button role="menuitem" type="button" className="rounded-input px-3 py-2 text-left text-sm hover:bg-fill" onClick={() => void run(a.id, async () => { await makePrimary(repo, a); requestCalendarSync(); }, `FocusPilot calendar will live in ${a.email}.`)}>
+                <button role="menuitem" type="button" className="rounded-input px-3 py-2 text-left text-sm hover:bg-bg" onClick={() => void run(a.id, async () => { await makePrimary(repo, a); requestCalendarSync(); }, `FocusPilot calendar will live in ${a.email}.`)}>
                   Put the FocusPilot calendar here
                 </button>
               )}
               <button
                 role="menuitem"
                 type="button"
-                className="rounded-input px-3 py-2 text-left text-sm hover:bg-fill"
+                className="rounded-input px-3 py-2 text-left text-sm hover:bg-bg"
                 onClick={() => (a.provider === 'microsoft' ? connectOutlook(a) : connect(a))}
               >
                 Reconnect

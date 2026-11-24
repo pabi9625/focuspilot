@@ -5,11 +5,22 @@ import { parseSettings } from '../../planning/settings';
 import { DAY, formatDuration } from '../../time';
 import { colors, heatColor } from '../tokens';
 import { InsightsCard } from '../dashboard/InsightsCard';
+import { Strip, type StripState } from '../Strip';
 import { STATUS_PILL, useLoad } from '../useLoad';
 import { useRepo } from '../usePlan';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const STATUS_STRIP: Record<string, StripState> = {
+  Done: 'done',
+  Partly: 'partly',
+  'In progress': 'now',
+  Planned: 'planned',
+  Protected: 'free',
+  Skipped: 'skipped',
+  Missed: 'skipped',
+};
 
 function hours(min: number) {
   const h = Math.round((min / 60) * 10) / 10;
@@ -51,20 +62,20 @@ export function DashboardPage() {
   })();
 
   return (
-    <div className="flex max-w-[1100px] flex-col gap-5">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="m-0 font-display text-[28px] font-semibold">{period === 'week' ? 'This week' : 'Last 30 days'}</h1>
-          <span className="text-sm text-subtle">{label}</span>
+          <h1 className="m-0 font-display text-[34px] font-bold leading-none tracking-tight">{period === 'week' ? 'This week' : 'Last 30 days'}</h1>
+          <span className="figure text-[15px] font-medium text-subtle">{label}</span>
         </div>
-        <div role="group" aria-label="Period" className="flex rounded-btn bg-track p-[3px]">
+        <div role="group" aria-label="Period" className="flex rounded-btn border border-line bg-surface p-[3px]">
           {(['week', 'month'] as const).map((p) => (
             <button
               key={p}
               type="button"
               aria-pressed={period === p}
               onClick={() => setPeriod(p)}
-              className={`h-[34px] rounded-input px-4 text-[13px] ${period === p ? 'bg-surface font-semibold text-ink' : 'font-medium text-muted'}`}
+              className={`h-[34px] rounded-input px-4 text-[13px] ${period === p ? 'bg-primary font-semibold text-surface' : 'font-medium text-muted hover:text-ink'}`}
             >
               {p === 'week' ? 'Week' : 'Month'}
             </button>
@@ -128,18 +139,19 @@ function DashboardBody({ data, period }: { data: Data; period: Period }) {
     <>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
         {cards.map((c) => (
-          <div key={c.label} className="card flex flex-col gap-1.5 px-[18px] py-4">
-            <span className="text-[13px] text-subtle">{c.label}</span>
-            <span className="font-display text-[30px] font-semibold">{c.value}</span>
-            <span className={`text-xs ${c.tone}`}>{c.note}</span>
+          <div key={c.label} className="flex flex-col gap-1 border-l-2 border-line-2 py-1 pl-4">
+            <span className="text-sm font-medium text-muted">{c.label}</span>
+            <span className="figure text-[34px] font-bold leading-none text-ink">{c.value}</span>
+            <span className={`text-[13px] ${c.tone}`}>{c.note}</span>
           </div>
         ))}
       </div>
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(420px,100%),1fr))] gap-3">
+      {/* Four cards: an even 2 × 2 on wide screens (auto-fit left one card alone on its row). */}
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
         <section className="card flex flex-col gap-3.5 p-[18px]" aria-labelledby="pvd">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="pvd" className="m-0 text-base font-semibold">
+            <h2 id="pvd" className="m-0 font-display text-[19px] font-semibold">
               Planned vs done (hours)
             </h2>
             <div className="flex gap-3.5 text-xs text-muted">
@@ -177,7 +189,7 @@ function DashboardBody({ data, period }: { data: Data; period: Period }) {
 
         <section className="card flex flex-col gap-3 p-[18px]" aria-labelledby="best-hours">
           <div className="flex items-center justify-between">
-            <h2 id="best-hours" className="m-0 text-base font-semibold">
+            <h2 id="best-hours" className="m-0 font-display text-[19px] font-semibold">
               Best hours to focus
             </h2>
             <span className="text-xs text-subtle">completion rate</span>
@@ -222,7 +234,7 @@ function DashboardBody({ data, period }: { data: Data; period: Period }) {
         </section>
 
         <section className="card flex flex-col gap-3.5 p-[18px]" aria-labelledby="by-cat">
-          <h2 id="by-cat" className="m-0 text-base font-semibold">
+          <h2 id="by-cat" className="m-0 font-display text-[19px] font-semibold">
             Completion by category
           </h2>
           {cats.length === 0 && <p className="m-0 text-sm text-subtle">Finish a few blocks to see this.</p>}
@@ -245,20 +257,24 @@ function DashboardBody({ data, period }: { data: Data; period: Period }) {
       </div>
 
       <section className="card flex flex-col gap-2.5 p-[18px]" aria-labelledby="today-list">
-        <h2 id="today-list" className="m-0 text-base font-semibold">
+        <h2 id="today-list" className="m-0 font-display text-[19px] font-semibold">
           Today
         </h2>
         {today.length === 0 && <p className="m-0 text-sm text-subtle">Nothing planned today. Plan your day in the side panel chat.</p>}
-        {today.map((t) => (
-          <div key={t.key} className="flex flex-wrap items-center gap-3.5 border-b border-divider py-2 last:border-b-0">
-            <span className="w-[120px] text-[13px] font-semibold">{t.time}</span>
-            <span className="min-w-[160px] flex-1 text-sm text-ink-2">
-              {t.title}
-              {t.moved ? ' (moved)' : ''}
-            </span>
-            <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_PILL[t.status] ?? 'bg-fill text-ink-3'}`}>{t.status}</span>
-          </div>
-        ))}
+        <div className="flex flex-col gap-1.5">
+          {today.map((t) => {
+            const [from, to] = t.time.split('–');
+            return (
+              <Strip
+                key={t.key}
+                state={STATUS_STRIP[t.status] ?? 'planned'}
+                times={[from ?? t.time, to]}
+                title={t.moved ? `${t.title} (moved)` : t.title}
+                aside={<span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_PILL[t.status] ?? 'bg-fill text-ink-3'}`}>{t.status}</span>}
+              />
+            );
+          })}
+        </div>
       </section>
     </>
   );

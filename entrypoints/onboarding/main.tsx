@@ -15,7 +15,7 @@ const STEPS = ['Sign in', 'AI key', 'Your hours', 'Calendars'] as const;
 
 function Stepper({ current }: { current: number }) {
   return (
-    <ol className="m-0 flex list-none flex-wrap gap-2 p-0" aria-label="Setup steps">
+    <ol className="m-0 grid list-none grid-cols-4 gap-2 p-0" aria-label="Setup steps">
       {STEPS.map((label, i) => {
         const done = i < current;
         const active = i === current;
@@ -23,11 +23,11 @@ function Stepper({ current }: { current: number }) {
           <li
             key={label}
             aria-current={active ? 'step' : undefined}
-            className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
-              active ? 'bg-primary text-surface' : done ? 'bg-primary-soft text-primary-ink' : 'bg-fill text-muted'
+            className={`flex items-center gap-1.5 border-t-[3px] pt-2 text-[13px] font-semibold ${
+              active ? 'border-primary text-ink' : done ? 'border-primary-ink text-primary-ink' : 'border-line-2 text-subtle'
             }`}
           >
-            {done ? <Check size={12} aria-hidden="true" /> : <span aria-hidden="true">{i + 1}</span>}
+            {done ? <Check size={14} aria-hidden="true" /> : <span className="figure" aria-hidden="true">{i + 1}</span>}
             {label}
           </li>
         );
@@ -40,7 +40,7 @@ function KeyStep({ onNext }: { onNext: () => void }) {
   const [saved, setSaved] = useState<string | null>(null);
   return (
     <>
-      <h1 className="m-0 font-display text-2xl font-semibold">Add your AI key</h1>
+      <h1 className="m-0 font-display text-[30px] font-bold leading-tight tracking-tight">Add your AI key</h1>
       <p className="m-0 text-sm text-ink-2">
         FocusPilot uses your own AI key. It is stored only on this device and sent only to that provider. OpenRouter is the easiest
         start: one key gives you many models.
@@ -91,7 +91,7 @@ function HoursStep({ onNext }: { onNext: () => void }) {
 
   return (
     <form onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-4">
-      <h1 className="m-0 font-display text-2xl font-semibold">Your day</h1>
+      <h1 className="m-0 font-display text-[30px] font-bold leading-tight tracking-tight">Your day</h1>
       <p className="m-0 text-sm text-ink-2">
         FocusPilot never schedules work or checks in while you sleep. Work hours and deep-work time are preferences — any task can
         still use any awake time.
@@ -119,7 +119,7 @@ function CalendarsStep() {
   };
   return (
     <>
-      <h1 className="m-0 font-display text-2xl font-semibold">Calendars (optional)</h1>
+      <h1 className="m-0 font-display text-[30px] font-bold leading-tight tracking-tight">Calendars (optional)</h1>
       <p className="m-0 text-sm text-ink-2">
         Connect your Google and Outlook calendars so work is planned around your meetings. FocusPilot only reads them; its own
         blocks go into a separate &ldquo;FocusPilot&rdquo; calendar in Google. You can skip this and do it later in Settings.
@@ -169,7 +169,7 @@ function Onboarding() {
 
           {auth.status === 'signed-out' && (
             <>
-              <h1 className="m-0 font-display text-2xl font-semibold">Welcome to FocusPilot</h1>
+              <h1 className="m-0 font-display text-[30px] font-bold leading-tight tracking-tight">Welcome to FocusPilot</h1>
               <p className="m-0 text-sm text-ink-2">
                 Sign in so your tasks, plan and check-ins are saved. AI keys and calendar tokens stay on this device.
               </p>

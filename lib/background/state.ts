@@ -8,6 +8,8 @@ export const KV_KEYS = {
   cache: 'schedule-cache',
   outbox: 'outbox',
   pending: 'pending-checkin',
+  /** Start of the current chat (ms) — set by "New chat". */
+  chatSince: 'chat-since',
 } as const;
 
 const Slot = z.object({

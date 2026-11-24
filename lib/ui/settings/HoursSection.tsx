@@ -26,7 +26,7 @@ export function HoursFields({ form, onChange }: { form: HoursForm; onChange: (f:
   const set = (patch: Partial<HoursForm>) => onChange({ ...form, ...patch });
   const hasWork = form.workStart !== null && form.workEnd !== null;
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
+    <div className="grid grid-flow-dense grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
       <div className="flex flex-col gap-1.5">
         <label htmlFor="fp-wake" className="text-[13px] font-semibold">
           Wake up
@@ -39,21 +39,21 @@ export function HoursFields({ form, onChange }: { form: HoursForm; onChange: (f:
         </label>
         <input id="fp-sleep" type="time" className="input" value={form.sleep} onChange={(e) => set({ sleep: e.target.value })} required />
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="col-span-full flex flex-col gap-1.5">
         <span className="text-[13px] font-semibold" id="fp-work-label">
           Work hours
         </span>
         {hasWork ? (
-          <div className="flex items-center gap-2" role="group" aria-labelledby="fp-work-label">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-labelledby="fp-work-label">
             <label htmlFor="fp-work-start" className="sr-only">
               Work starts
             </label>
-            <input id="fp-work-start" type="time" className="input" value={form.workStart ?? ''} onChange={(e) => set({ workStart: e.target.value })} />
+            <input id="fp-work-start" type="time" className="input w-[170px]" value={form.workStart ?? ''} onChange={(e) => set({ workStart: e.target.value })} />
             <span aria-hidden="true">–</span>
             <label htmlFor="fp-work-end" className="sr-only">
               Work ends
             </label>
-            <input id="fp-work-end" type="time" className="input" value={form.workEnd ?? ''} onChange={(e) => set({ workEnd: e.target.value })} />
+            <input id="fp-work-end" type="time" className="input w-[170px]" value={form.workEnd ?? ''} onChange={(e) => set({ workEnd: e.target.value })} />
           </div>
         ) : (
           <span className="flex h-touch items-center text-sm text-subtle">No fixed work hours</span>
@@ -146,12 +146,12 @@ export function HoursSection({ repo }: { repo: Repo }) {
 
   return (
     <section className="card flex flex-col gap-4 p-5" aria-labelledby="hours-title">
-      <h2 id="hours-title" className="m-0 text-lg font-semibold">
+      <h2 id="hours-title" className="m-0 font-display text-[22px] font-semibold leading-tight">
         Check-ins &amp; hours
       </h2>
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-sm font-medium">Check-in every</span>
-        <div role="group" aria-label="Check-in interval" className="flex rounded-full bg-fill p-[3px]">
+        <div role="group" aria-label="Check-in interval" className="flex rounded-full border border-line bg-bg p-[3px]">
           {([15, 30, 60] as const).map((v) => (
             <button
               key={v}

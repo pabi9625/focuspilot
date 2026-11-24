@@ -1,6 +1,6 @@
 # FocusPilot — UI Reference
 
-These are the approved designs for every screen. Rebuild them as **React + Tailwind** components. The `.dc.html` files are design source only: read them for layout, spacing, colors and copy, but don't copy their format or runtime.
+The `.dc.html` files define each screen's **layout, copy and behaviour**. Rebuild them as **React + Tailwind** components, but don't copy their format or runtime. Their visuals (colours, fonts, label styles) are superseded by the **"Flight plan" theme** below. Where they differ, follow this README.
 
 ## Screens → extension entrypoints
 
@@ -15,59 +15,60 @@ These are the approved designs for every screen. Rebuild them as **React + Tailw
 
 `screens/`: put exported PNGs of each screen here (same names, `.png`). Claude Code can look at them for visual matching.
 
+## Design direction: "Flight plan"
+FocusPilot keeps you on the plan you filed, so the UI borrows from air-traffic **flight-progress strips** (one strip per block, coloured by state, slotted into a rack) and from **departure-board times**.
+- **The strip** (`lib/ui/Strip.tsx`) is the signature element: a coloured state edge on the left, a condensed time column, the title in the middle and an optional aside (category or status). Use it for the current block, up next, today lists and plan rows. Don't write "Now · 9:00–10:30" eyebrow strings; the time column carries the time.
+- **Beacon amber is reserved for "now"**: the now-line, the live strip edge and progress bar, and the collapsed-bar check-in prompt. Its slow pulse is the only ambient motion, and it is disabled under `prefers-reduced-motion`.
+- Labels are sentence case (`.label`: 12px/600). No ALL-CAPS tracked labels.
+- No drop shadows or gradient washes. Elevation comes from `surface` on `bg` plus borders.
+
 ## Design tokens
 
-Add these to `tailwind.config` and use them everywhere.
+Defined once in `lib/ui/tokens.ts`, which feeds `tailwind.config.ts`. Use the Tailwind names everywhere and never write ad-hoc hex values.
 
 ### Colors
 | Token | Hex | Use |
 |---|---|---|
-| `ink` | `#15171A` | Main text |
-| `ink-2` | `#2A2E35` | Body text in cards |
-| `ink-3` | `#3D4250` | Secondary text |
-| `muted` | `#4A4F57` | Labels |
-| `subtle` | `#5F6368` | Small grey text (still passes 4.5:1 on white) |
-| `bg` | `#F7F7F5` | Page background |
-| `surface` | `#FFFFFF` | Cards, panels |
-| `line` | `#E6E6E1` | Card borders, dividers |
-| `line-2` | `#D9D9D3` | Input & secondary button borders |
-| `fill` | `#F1F1EE` | Chips, segmented control background |
-| `primary` | `#2F5BEA` | Primary buttons, AI work, done |
-| `primary-ink` | `#1E3FAF` | Text on light-blue backgrounds |
-| `primary-soft` | `#EEF2FE` | Selected nav, soft highlights |
-| `planned` | `#DCE4FD` (border `#B9C8FA`) | AI-planned block (not done yet) |
-| `partly` | `#C9D4FA` | Partly-done block |
-| `warn` | `#E8590C` | "Now" line, skipped-block dashed border |
-| `warn-ink` | `#A63F06` | "Not doing it" / destructive text |
-| `warn-soft` | `#FFF4EC` (border `#F3C9AE`) | "Not doing it" button background |
-| `free` | `#D5EEF1` (border `#A9DCE3`) | Protected free time |
-| `free-ink` | `#0B6E7D` | Text on free-time blocks |
-| `event` | `#E9E9E4` (border `#D6D6CF`) | Events from Google/Outlook |
-| `off` | stripes `#EEEEEA` / `#F7F7F4` at 135° | Off time |
+| `ink` / `ink-2` / `ink-3` | `#16203A` / `#2B3550` / `#46506A` | Night-navy text: main, body, secondary |
+| `muted` | `#4F5872` | Labels |
+| `subtle` | `#5E6680` | Small grey text (4.98:1 on `bg`, 5.69:1 on white) |
+| `bg` | `#EDF0F3` | Cool "sky" page background |
+| `surface` | `#FFFFFF` | Strips, cards, panels |
+| `line` / `line-2` | `#DCE1E8` / `#C9D0DB` | Borders, dividers / inputs and secondary buttons |
+| `fill`, `track`, `divider`, `gridline` | `#E6EAF0`, `#E1E6ED`, `#E8ECF1`, `#EEF1F5` | Chips, progress tracks, row and grid lines |
+| `primary` | `#1F3A8A` | Primary buttons, work, done |
+| `primary-ink` / `primary-soft` | `#162B66` / `#E4E9F7` | Text on light blue / soft highlights |
+| `planned` | `#DDE4F6` (line `#B7C4EA`) | AI-planned block (not done yet) |
+| `partly` | `#C3CFF0` (line `#9DB0E6`) | Partly-done block |
+| `beacon` | `#F2A516`, ink `#6B4500`, soft `#FFF3D6`, line `#F5CF7A` | **Now only** |
+| `warn` | `#D2461C`, ink `#9A2F10`, soft `#FDEEE8`, line `#F1C2B1` | Skipped, "Not doing it", destructive |
+| `free` | `#DCEEE3` (line `#B2D9C1`), ink `#23663F`, soft `#ECF6F0` | Protected free time |
+| `event` | `#E7EAEE` (line `#D3D8DF`) | Events from Google/Outlook |
+| `off` | stripes `#E4E8ED` / `#F1F3F6` at 135° | Off time |
 
-### Calendar block states
+### Block states (calendar blocks and strips)
 | State | Look |
 |---|---|
-| External event | `event` fill, dark text |
-| Planned (AI) | `planned` fill, `primary-ink` text |
-| Now | `primary` fill, white text, "●" prefix |
-| Done | `primary` fill, white text, "✓" prefix |
-| Partly | `partly` fill, `primary-ink` text, "◐" prefix |
-| Skipped → re-planned | white fill, 1px **dashed** `warn` border, `warn-ink` text, "✕" prefix |
-| Free time | `free` fill, `free-ink` text |
+| External event | `event` fill, `line-2` edge |
+| Planned (AI) | `planned` fill, `primary` edge, `primary-ink` text |
+| Now | `primary` fill (calendar) or white strip, **`beacon` edge** |
+| Done | `primary` fill, white text, `primary-ink` edge |
+| Partly | `partly` fill, `primary-ink` text |
+| Skipped, re-planned | white fill, **dashed** `warn` border and edge, `warn-ink` text |
+| Free time | `free` fill, `free-ink` edge and text |
 | Selected | 2px solid `ink` outline |
 
 ### Typography
-- **Headings / numbers:** Space Grotesk 600–700
-- **Body / UI:** Inter 400 / 500 / 600
-- Sizes used: 11 (labels), 12, 13, 14 (body), 15–17 (card titles), 18–20 (section titles), 24–30 (page titles, KPI numbers)
-- Small caps-style labels: 11–12px, 600 weight, letter-spacing 0.06em, uppercase
+- **Barlow Semi Condensed** 600–700: headings, times and numbers (`.figure` adds `tabular-nums`).
+- **Barlow** 400 / 500 / 600: body and UI. Body is 15px.
+- Scale: 12 (labels), 13, 15 (body), 17, 19–22 (section titles), 26–34 (page titles, KPIs, big times).
 
 ### Shape & spacing
-- Radius: cards 14px, buttons/inputs 8–12px, chips/pills 999px
-- Card padding 16–20px; gaps 8 / 12 / 14 / 20px
-- Buttons and touch targets at least 44px tall in the side panel and popup
-- Icons: simple stroke SVG (e.g. `lucide-react`), never emoji
+- Radius: cards 12px, buttons 8px, inputs and strips 6px, pills 999px.
+- Strip state edge: 4px (3px dashed for skipped). Calendar blocks use a 3px left border.
+- Buttons and touch targets at least 44px tall in the side panel and popup.
+- Global `:focus-visible` ring: 2px `primary`, 2px offset.
+- Icons: simple stroke SVG (`lucide-react`), never emoji.
 
 ## Behaviour notes
 - Check-in buttons in the side panel: **Done / On it**, **Partly**, **Not doing it**, **Something else**. The notification only has the first and third. Clicking the notification body opens the side panel.

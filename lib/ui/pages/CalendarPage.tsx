@@ -32,27 +32,28 @@ import { useLoad } from '../useLoad';
 import { useRepo } from '../usePlan';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const DOW = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** Block states → design tokens (docs/ui/README.md "Calendar block states"). */
 const STATE_CLASS: Record<CalState, string> = {
-  event: 'bg-event text-ink-2 border border-event-line',
-  planned: 'bg-planned text-primary-ink border border-planned-line',
-  now: 'bg-primary text-surface border border-primary',
-  done: 'bg-primary text-surface border border-primary',
-  partly: 'bg-partly text-primary-ink border border-partly-line',
-  skipped: 'bg-surface text-warn-ink border border-dashed border-warn',
-  free: 'bg-free text-free-ink border border-free-line',
+  event: 'bg-event text-ink-2 border border-event-line border-l-[3px] border-l-line-2',
+  planned: 'bg-planned text-primary-ink border border-planned-line border-l-[3px] border-l-primary',
+  now: 'bg-primary text-surface border border-primary border-l-[3px] border-l-beacon',
+  done: 'bg-primary text-surface border border-primary border-l-[3px] border-l-primary-ink',
+  partly: 'bg-partly text-primary-ink border border-partly-line border-l-[3px] border-l-primary',
+  skipped: 'bg-surface text-warn-ink border border-dashed border-warn border-l-[3px]',
+  free: 'bg-free text-free-ink border border-free-line border-l-[3px] border-l-free-ink',
 };
 
 const LEGEND: { label: string; className: string }[] = [
-  { label: 'From your calendars', className: 'bg-event border border-event-line' },
-  { label: 'AI-planned work', className: 'bg-planned border border-planned-line' },
-  { label: 'Done', className: 'bg-primary border border-primary' },
-  { label: 'Partly done', className: 'bg-partly border border-partly-line' },
-  { label: 'Skipped → re-planned', className: 'bg-surface border border-dashed border-warn' },
-  { label: 'Protected free time', className: 'bg-free border border-free-line' },
+  { label: 'From your calendars', className: STATE_CLASS.event },
+  { label: 'AI-planned work', className: STATE_CLASS.planned },
+  { label: 'Now', className: STATE_CLASS.now },
+  { label: 'Done', className: STATE_CLASS.done },
+  { label: 'Partly done', className: STATE_CLASS.partly },
+  { label: 'Skipped, re-planned', className: STATE_CLASS.skipped },
+  { label: 'Protected free time', className: STATE_CLASS.free },
   { label: 'Off time', className: 'bg-off-stripes-sm border border-off-cell' },
 ];
 
@@ -138,7 +139,7 @@ export function CalendarPage() {
             type="button"
             aria-label={view === 'week' ? 'Previous week' : 'Previous day'}
             onClick={() => setOffset((o) => o - 1)}
-            className="h-9 w-9 rounded-input border border-line-2 bg-surface text-base hover:bg-fill"
+            className="h-9 w-9 rounded-input border border-line-2 bg-surface text-base hover:bg-bg"
           >
             ‹
           </button>
@@ -146,11 +147,11 @@ export function CalendarPage() {
             type="button"
             aria-label={view === 'week' ? 'Next week' : 'Next day'}
             onClick={() => setOffset((o) => o + 1)}
-            className="h-9 w-9 rounded-input border border-line-2 bg-surface text-base hover:bg-fill"
+            className="h-9 w-9 rounded-input border border-line-2 bg-surface text-base hover:bg-bg"
           >
             ›
           </button>
-          <h1 className="m-0 ml-1 font-display text-2xl font-semibold">{data ? titleFor(data.range.days, view) : 'Calendar'}</h1>
+          <h1 className="m-0 ml-1 font-display text-[30px] font-bold leading-tight tracking-tight">{data ? titleFor(data.range.days, view) : 'Calendar'}</h1>
           {offset !== 0 && (
             <button type="button" className="ml-1 text-sm text-primary underline" onClick={() => setOffset(0)}>
               Today
@@ -178,7 +179,7 @@ export function CalendarPage() {
             type="button"
             disabled={busy || !data}
             onClick={() => data && void act(() => replanUntil(repo, Date.now(), data.week.end), 'Week re-planned.')}
-            className="h-[38px] rounded-btn bg-primary px-3.5 text-[13px] font-semibold text-surface disabled:opacity-60"
+            className="h-[38px] rounded-btn bg-primary px-4 text-sm font-semibold text-surface hover:bg-primary-ink disabled:opacity-60"
           >
             Re-plan week
           </button>
@@ -188,7 +189,7 @@ export function CalendarPage() {
       <div className="flex flex-wrap gap-3.5 text-xs text-ink-3">
         {LEGEND.map((l) => (
           <span key={l.label} className="flex items-center gap-1.5">
-            <span className={`h-3 w-3.5 rounded-[3px] ${l.className}`} aria-hidden="true" />
+            <span className={`h-3.5 w-5 rounded-[3px] ${l.className}`} aria-hidden="true" />
             {l.label}
           </span>
         ))}
@@ -225,13 +226,13 @@ export function CalendarPage() {
             }
           />
           <section className="card flex flex-col gap-3 p-4" aria-label="This week's work">
-            <span className="label-caps text-subtle">This week&apos;s work</span>
+            <h2 className="m-0 font-display text-[17px] font-semibold">This week&apos;s work</h2>
             {data?.work.length === 0 && <span className="text-[13px] text-subtle">No work planned this week.</span>}
             {data?.work.map((w) => (
               <div key={w.taskId} className="flex flex-col gap-[5px]">
                 <div className="flex justify-between gap-2 text-[13px]">
                   <span className="font-semibold">{w.name}</span>
-                  <span className="shrink-0 text-ink-3">
+                  <span className="figure shrink-0 text-sm text-ink-3">
                     {formatDuration(w.plannedMinutes)} / {formatDuration(w.neededMinutes)}
                   </span>
                 </div>
@@ -243,7 +244,7 @@ export function CalendarPage() {
             ))}
           </section>
           <section className="card flex flex-col gap-2 p-4" aria-label="Rules used">
-            <span className="label-caps text-subtle">Rules used</span>
+            <h2 className="m-0 font-display text-[17px] font-semibold">Rules used</h2>
             {data?.rules.map((r) => (
               <span key={r} className="flex gap-2 text-[13px] leading-snug text-ink-2">
                 <span aria-hidden="true" className="font-bold text-primary">
@@ -271,9 +272,9 @@ function Grid({ data, view, selected, onSelect }: { data: CalData; view: 'week' 
           const isToday = compareLocalDates(d, today) === 0;
           return (
             <div key={`${d.month}-${d.day}`} className="flex flex-1 flex-col items-center gap-1 border-l border-divider py-2.5">
-              <span className="text-[11px] font-semibold tracking-[0.05em] text-subtle">{DOW[weekdayOf(d)]}</span>
+              <span className="text-xs font-semibold text-subtle">{DOW[weekdayOf(d)]}</span>
               <span
-                className={`flex h-[30px] w-[30px] items-center justify-center rounded-full text-[15px] font-semibold ${isToday ? 'bg-primary text-surface' : 'text-ink'}`}
+                className={`flex h-[30px] w-[30px] items-center justify-center rounded-full font-display text-[17px] font-semibold tabular-nums ${isToday ? 'bg-primary text-surface' : 'text-ink'}`}
                 aria-current={isToday ? 'date' : undefined}
               >
                 {d.day}
@@ -285,7 +286,7 @@ function Grid({ data, view, selected, onSelect }: { data: CalData; view: 'week' 
       <div className="relative flex" style={{ height: GRID_PX }}>
         <div className="relative w-12 flex-none" aria-hidden="true">
           {hourLabels().map((h) => (
-            <span key={h.label} className="absolute right-2 text-[11px] text-subtle" style={{ top: h.top }}>
+            <span key={h.label} className="figure absolute right-2 text-xs text-subtle" style={{ top: h.top }}>
               {h.label}
             </span>
           ))}
@@ -307,23 +308,23 @@ function Grid({ data, view, selected, onSelect }: { data: CalData; view: 'week' 
                   <button
                     key={it.key}
                     type="button"
-                    title={`${it.title} · ${time}`}
+                    title={`${it.title}, ${time}`}
                     aria-label={`${labelFor(it)}, ${time}`}
                     aria-pressed={isSel}
                     onClick={() => onSelect(it.key)}
-                    className={`absolute box-border flex flex-col gap-px overflow-hidden rounded-md px-1.5 py-[3px] text-left ${STATE_CLASS[it.state]} ${
+                    className={`absolute box-border flex flex-col gap-px overflow-hidden rounded-strip px-1.5 py-[3px] text-left ${STATE_CLASS[it.state]} ${
                       isSel ? 'outline outline-2 outline-offset-1 outline-ink' : ''
                     }`}
                     style={{ top: it.top, height: it.height, left, width }}
                   >
                     <span className="text-[11px] font-semibold leading-tight">{labelFor(it)}</span>
-                    {it.end - it.start >= 45 * 60_000 && <span className="text-[11px] leading-tight opacity-90">{time}</span>}
+                    {it.end - it.start >= 45 * 60_000 && <span className="figure text-[11px] font-medium leading-tight opacity-90">{time}</span>}
                   </button>
                 );
               })}
               {nowTop !== null && (
-                <div aria-hidden="true" className="absolute -left-1 right-0 h-0.5 bg-warn" style={{ top: nowTop }}>
-                  <div className="absolute -top-1 left-0 h-2.5 w-2.5 rounded-full bg-warn" />
+                <div aria-hidden="true" className="absolute -left-1 right-0 z-10 h-0.5 bg-beacon" style={{ top: nowTop }}>
+                  <div className="absolute -top-1 left-0 h-2.5 w-2.5 animate-beacon rounded-full bg-beacon" />
                 </div>
               )}
             </div>
@@ -353,13 +354,13 @@ function WhyPanel({
   if (!item) {
     return (
       <section className="card flex flex-col gap-2 p-4" aria-label="Why this slot?">
-        <span className="label-caps text-subtle">Why this slot?</span>
+        <h2 className="m-0 font-display text-[17px] font-semibold">Why this slot?</h2>
         <span className="text-[13px] text-ink-2">Click a block in the calendar to see why it was placed there.</span>
       </section>
     );
   }
   const d = localDateOf(item.start, tz);
-  const when = `${DOW[weekdayOf(d)]!.charAt(0)}${DOW[weekdayOf(d)]!.slice(1).toLowerCase()} ${d.day} ${MONTHS[d.month - 1]!.slice(0, 3)} · ${formatTimeRange(item.start, item.end, tz).replace('–', ' – ')}`;
+  const when = `${DOW[weekdayOf(d)]} ${d.day} ${MONTHS[d.month - 1]!.slice(0, 3)}, ${formatTimeRange(item.start, item.end, tz).replace('–', ' – ')}`;
   const isBlock = item.kind === 'block' && item.blockId;
   const reasons =
     item.kind === 'event'
@@ -375,10 +376,10 @@ function WhyPanel({
 
   return (
     <section className="flex flex-col gap-2.5 rounded-card border-2 border-ink bg-surface p-4" aria-label="Why this slot?">
-      <span className="label-caps text-subtle">Why this slot?</span>
+      <span className="label text-subtle">Why this slot?</span>
       <div className="flex flex-col gap-0.5">
-        <span className="font-display text-[17px] font-semibold">{item.title}</span>
-        <span className="text-[13px] text-muted">{when}</span>
+        <span className="font-display text-[20px] font-semibold leading-tight">{item.title}</span>
+        <span className="figure text-sm text-muted">{when}</span>
       </div>
       <ul className="m-0 flex list-disc flex-col gap-1.5 pl-[18px] text-[13px] leading-[1.45] text-ink-2">
         {reasons.map((r) => (
@@ -421,7 +422,7 @@ function WhyPanel({
               </button>
               <button
                 type="button"
-                className="h-[38px] flex-1 rounded-input border border-line-2 bg-surface text-[13px] font-medium hover:bg-fill"
+                className="h-[38px] flex-1 rounded-input border border-line-2 bg-surface text-[13px] font-medium hover:bg-bg"
                 disabled={busy}
                 onClick={() => {
                   setValue(toLocalIso(item.start, tz));

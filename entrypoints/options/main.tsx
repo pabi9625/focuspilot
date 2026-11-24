@@ -12,12 +12,18 @@ import { useRepo } from '../../lib/ui/usePlan';
 function SettingsBody({ session }: { session: Parameters<typeof AccountCard>[0]['session'] }) {
   const repo = useRepo();
   return (
-    <div className="flex max-w-[860px] flex-col gap-5">
-      <ProvidersSection />
+    // One column up to large screens; then two columns so wide windows are used:
+    // providers across the top, hours on the left, the shorter cards stacked on the right.
+    <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
+      <div className="xl:col-span-2">
+        <ProvidersSection />
+      </div>
       <HoursSection repo={repo} />
-      <CalendarsSection />
-      <PrivacySection />
-      <AccountCard session={session} />
+      <div className="flex flex-col gap-5">
+        <CalendarsSection />
+        <PrivacySection />
+        <AccountCard session={session} />
+      </div>
     </div>
   );
 }

@@ -120,6 +120,17 @@ describe('RLS: user A and user B are isolated', { skip: !creds }, () => {
     }
   });
 
+  it("usage_totals() sums only the caller's own llm_usage rows", async () => {
+    const { data: mine, error } = await a.rpc('usage_totals', { since: null });
+    expect(error).toBeNull();
+    expect(mine).toEqual([{ provider: 'openrouter', model: 'test-model', prompt_tokens: 10, completion_tokens: 5, calls: 1 }]);
+    const { data: theirs, error: bErr } = await b.rpc('usage_totals', { since: null });
+    expect(bErr).toBeNull();
+    expect(theirs).toEqual([]);
+    const { data: future } = await a.rpc('usage_totals', { since: new Date(Date.now() + 86_400_000).toISOString() });
+    expect(future).toEqual([]);
+  });
+
   it("user B can't update user A's rows", async () => {
     const { data, error } = await b.from('tasks').update({ title: 'hijacked' }).eq('id', ids.task).select();
     expect(error).toBeNull();

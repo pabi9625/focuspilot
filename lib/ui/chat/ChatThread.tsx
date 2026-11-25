@@ -3,7 +3,7 @@ import type { ChangeItem } from '../../agent/tools';
 import { formatDay, formatDuration, formatTime, formatTimeRange, parseDateTime } from '../../time';
 import { openTab, urls } from '../extension';
 import { Clock } from '../Strip';
-import { displayText, type ChatMessage } from './useChat';
+import { displayText, type ChatMessage, type TokenCount } from './useChat';
 
 const KIND_EDGE: Record<ChangeItem['kind'], string> = { block: 'bg-planned-line', free: 'bg-free-ink', busy: 'bg-event-line' };
 
@@ -50,6 +50,21 @@ function ChangeList({ items, tz, now }: { items: ChangeItem[]; tz: string; now: 
         </div>
       ))}
     </section>
+  );
+}
+
+const fmt = new Intl.NumberFormat();
+
+/** Compact count for tight spaces: 950, 1.4k, 12k, 1.2M. */
+export function compactTokens(n: number): string {
+  return new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+}
+
+function UsageLine({ usage }: { usage: TokenCount }) {
+  return (
+    <span className="text-xs tabular-nums text-subtle" aria-label={`Tokens used: ${fmt.format(usage.in)} input, ${fmt.format(usage.out)} output`}>
+      {fmt.format(usage.in)} in · {fmt.format(usage.out)} out tokens
+    </span>
   );
 }
 
@@ -128,6 +143,7 @@ export function ChatThread({ messages, timezone, now, onQuickReply, sending, nee
                     )}
                   </span>
                 )}
+                {!m.pending && m.usage && <UsageLine usage={m.usage} />}
               </div>
             )}
             {m.role === 'assistant' && m.changes.length > 0 && <ChangeList items={m.changes} tz={timezone} now={now} />}

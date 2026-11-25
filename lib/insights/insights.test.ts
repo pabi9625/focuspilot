@@ -131,7 +131,7 @@ describe('generateWeeklyInsight (fake LLM)', () => {
     if (r.status !== 'created') return;
     expect(r.row).toMatchObject({ period_start: '2026-11-16', period_end: '2026-11-22' });
     expect(r.content.suggestions).toHaveLength(2);
-    expect(repo.usage).toEqual([{ provider: 'openrouter', model: 'user-chosen-model', prompt_tokens: 50, completion_tokens: 20 }]);
+    expect(repo.usage).toEqual([expect.objectContaining({ provider: 'openrouter', model: 'user-chosen-model', prompt_tokens: 50, completion_tokens: 20 })]);
     // The prompt holds facts, not event titles or keys.
     const prompt = JSON.stringify(model.doGenerateCalls[0]!.prompt);
     expect(prompt).toContain('Completion: 65%');

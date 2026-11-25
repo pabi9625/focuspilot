@@ -34,6 +34,8 @@ export type AgentEvent =
   | { type: 'changes'; items: ChangeItem[] }
   | { type: 'suggestions'; options: string[] }
   | { type: 'error'; message: string }
+  /** Tokens used by this turn (all steps), reported by the provider. */
+  | { type: 'usage'; promptTokens: number; completionTokens: number }
   | { type: 'done'; message: MessageRow | null };
 
 export const NO_MODEL_MESSAGE = 'Add an AI provider and choose an agent model in Settings to start chatting.';
@@ -81,6 +83,7 @@ export async function* runAgentTurn(opts: RunOptions): AsyncGenerator<AgentEvent
   const learned = learnedSummary(readLearning(profile.settings), stats);
   const system = buildSystemPrompt({ now: t, profile, rules, tasks, todayBlocks, memory, learned });
 
+  let turnUsage: { promptTokens: number; completionTokens: number } | null = null;
   const config = role?.config ?? { id: 'test', type: 'custom' as const, displayName: 'Test', apiKey: 'test', createdAt: 0 };
   const s = stream({
     config,
@@ -92,8 +95,10 @@ export async function* runAgentTurn(opts: RunOptions): AsyncGenerator<AgentEvent
     uncountedTools: UNCOUNTED_TOOLS,
     ...(opts.abortSignal ? { abortSignal: opts.abortSignal } : {}),
     ...(opts.model ? { model: opts.model } : {}),
-    onUsage: (u) =>
-      repo.insertUsage({ provider: u.provider, model: u.model, prompt_tokens: u.promptTokens, completion_tokens: u.completionTokens }),
+    onUsage: (u) => {
+      turnUsage = { promptTokens: u.promptTokens, completionTokens: u.completionTokens };
+      return repo.insertUsage({ provider: u.provider, model: u.model, prompt_tokens: u.promptTokens, completion_tokens: u.completionTokens });
+    },
   });
 
   let text = '';
@@ -138,12 +143,17 @@ export async function* runAgentTurn(opts: RunOptions): AsyncGenerator<AgentEvent
     yield { type: 'text', text };
   }
 
+  // Set by onUsage, which the stream awaits before it ends (TS can't see the callback assignment).
+  const usage = turnUsage as { promptTokens: number; completionTokens: number } | null;
+  if (usage) yield { type: 'usage', ...usage };
+
   let saved: MessageRow | null = null;
   try {
     saved = await repo.insertMessage({
       role: 'assistant',
       content: failed && !text ? `Sorry — ${failed}` : text,
       tool_calls: trace.length ? trace : null,
+      ...(usage ? { prompt_tokens: usage.promptTokens, completion_tokens: usage.completionTokens } : {}),
     });
   } catch (e) {
     yield { type: 'error', message: safeErrorMessage(e) };

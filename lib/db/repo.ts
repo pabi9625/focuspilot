@@ -10,6 +10,7 @@ import type {
   ScheduleBlockRow,
   StatsHourlyRow,
   TaskRow,
+  UsageTotalRow,
   UserMemoryRow,
 } from './schema';
 
@@ -23,7 +24,8 @@ export type NewProtected = Omit<ProtectedBlockRow, Owned>;
 export type NewRule = Omit<AvailabilityRuleRow, Owned>;
 export type NewCheckin = Omit<CheckinRow, Owned> & { id?: string };
 export type NewMemory = Pick<UserMemoryRow, 'category' | 'fact'>;
-export type NewMessage = Pick<MessageRow, 'role' | 'content' | 'tool_calls'>;
+export type NewMessage = Pick<MessageRow, 'role' | 'content' | 'tool_calls'> &
+  Partial<Pick<MessageRow, 'prompt_tokens' | 'completion_tokens'>>;
 export type NewCalendarAccount = Pick<CalendarAccountRow, 'provider' | 'email'> & Partial<Pick<CalendarAccountRow, 'is_primary' | 'focuspilot_calendar_id' | 'last_synced_at'>>;
 export type CalendarAccountPatch = Partial<Pick<CalendarAccountRow, 'is_primary' | 'focuspilot_calendar_id' | 'last_synced_at'>>;
 export type NewExternalEvent = Omit<ExternalEventRow, Owned | 'updated_at'>;
@@ -97,6 +99,8 @@ export interface Repo {
   deleteMessagesBefore(iso: string): Promise<void>;
 
   insertUsage(row: NewUsage): Promise<void>;
+  /** Token totals per provider/model, all time (null) or since an ISO time. */
+  usageTotals(sinceIso: string | null): Promise<UsageTotalRow[]>;
 
   /** Newest week first (FR8.4). */
   listInsights(limit: number): Promise<InsightRow[]>;

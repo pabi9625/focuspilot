@@ -33,6 +33,7 @@ import {
   ScheduleBlockRow,
   StatsHourlyRow,
   TaskRow,
+  UsageTotalRow,
   UserMemoryRow,
 } from './schema';
 
@@ -234,6 +235,9 @@ export class SupabaseRepo implements Repo {
     check('messages', await this.db.from('messages').delete().lt('created_at', iso));
   }
 
+  async usageTotals(sinceIso: string | null) {
+    return rows(UsageTotalRow, 'usage', await this.db.rpc('usage_totals', { since: sinceIso }));
+  }
   async insertUsage(row: NewUsage) {
     check('usage', await this.db.from('llm_usage').insert(row));
   }

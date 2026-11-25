@@ -17,7 +17,16 @@ export type ChatMessage = {
   error: string | null;
   pending: boolean;
   createdAt: number;
+  /** Tokens this AI reply used (input / output); null for user messages and older replies. */
+  usage: TokenCount | null;
 };
+
+export type TokenCount = { in: number; out: number };
+
+/** Pure: total tokens across the messages shown (the current chat). */
+export function chatTokenTotal(messages: ChatMessage[]): TokenCount {
+  return messages.reduce((t, m) => (m.usage ? { in: t.in + m.usage.in, out: t.out + m.usage.out } : t), { in: 0, out: 0 });
+}
 
 /** Context prefix for check-in replies typed in chat ("Something else…"), hidden when displayed. */
 const CHECKIN_PREFIX = /^\[Check-in[^\]]*\]\s*/;
@@ -36,6 +45,10 @@ export function toChatMessage(row: MessageRow): ChatMessage | null {
     error: null,
     pending: false,
     createdAt: Date.parse(row.created_at),
+    usage:
+      row.prompt_tokens != null || row.completion_tokens != null
+        ? { in: row.prompt_tokens ?? 0, out: row.completion_tokens ?? 0 }
+        : null,
   };
 }
 
@@ -82,9 +95,9 @@ export function useChat(repo: Repo, enabled: boolean, kv: KV = idbKV) {
       setSending(true);
       void noteActivity();
       const now = Date.now();
-      const userMsg: ChatMessage = { id: `u-${now}`, role: 'user', text: trimmed, changes: [], suggestions: [], error: null, pending: false, createdAt: now };
+      const userMsg: ChatMessage = { id: `u-${now}`, role: 'user', text: trimmed, changes: [], suggestions: [], error: null, pending: false, createdAt: now, usage: null };
       const asstId = `a-${now}`;
-      const asst: ChatMessage = { id: asstId, role: 'assistant', text: '', changes: [], suggestions: [], error: null, pending: true, createdAt: now };
+      const asst: ChatMessage = { id: asstId, role: 'assistant', text: '', changes: [], suggestions: [], error: null, pending: true, createdAt: now, usage: null };
       setMessages((m) => [...m, userMsg, asst]);
       const update = (fn: (m: ChatMessage) => ChatMessage) =>
         setMessages((list) => list.map((m) => (m.id === asstId ? fn(m) : m)));

@@ -273,6 +273,13 @@ describe('runAgentTurn', () => {
     expect(trace.map((t) => t.name)).toEqual(['create_task', 'schedule_tasks', 'suggest_replies']);
     expect(repo.usage.length).toBeGreaterThan(0);
     expect(repo.usage.every((u) => u.prompt_tokens === 400 || u.prompt_tokens > 0)).toBe(true);
+    // The turn's total usage is emitted and saved on the assistant message.
+    const usageEvent = events.find((e) => e.type === 'usage') as Extract<AgentEvent, { type: 'usage' }>;
+    expect(usageEvent.promptTokens).toBe(repo.usage.reduce((n, u) => n + u.prompt_tokens, 0));
+    expect(usageEvent.promptTokens).toBeGreaterThan(0);
+    expect(repo.messages[1]!.prompt_tokens).toBe(usageEvent.promptTokens);
+    expect(repo.messages[1]!.completion_tokens).toBe(usageEvent.completionTokens);
+    expect(repo.messages[0]!.prompt_tokens).toBeUndefined();
     expect(repo.blocks).toHaveLength(1);
   });
 

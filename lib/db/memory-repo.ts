@@ -30,6 +30,7 @@ import type {
   ScheduleBlockRow,
   StatsHourlyRow,
   TaskRow,
+  UsageTotalRow,
   UserMemoryRow,
 } from './schema';
 
@@ -56,7 +57,7 @@ export class MemoryRepo implements Repo {
   memory: UserMemoryRow[] = [];
   stats: StatsHourlyRow[] = [];
   messages: MessageRow[] = [];
-  usage: NewUsage[] = [];
+  usage: (NewUsage & { created_at: string })[] = [];
   insights: InsightRow[] = [];
 
   constructor(
@@ -258,7 +259,20 @@ export class MemoryRepo implements Repo {
   }
 
   async insertUsage(row: NewUsage) {
-    this.usage.push(row);
+    this.usage.push({ ...row, created_at: this.now() });
+  }
+  async usageTotals(sinceIso: string | null) {
+    const out = new Map<string, UsageTotalRow>();
+    for (const u of this.usage) {
+      if (sinceIso && Date.parse(u.created_at) < Date.parse(sinceIso)) continue;
+      const key = `${u.provider}\u0000${u.model}`;
+      const row = out.get(key) ?? { provider: u.provider, model: u.model, prompt_tokens: 0, completion_tokens: 0, calls: 0 };
+      row.prompt_tokens += u.prompt_tokens;
+      row.completion_tokens += u.completion_tokens;
+      row.calls += 1;
+      out.set(key, row);
+    }
+    return [...out.values()];
   }
 
   async listInsights(limit: number) {

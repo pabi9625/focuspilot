@@ -21,7 +21,7 @@ const STORED: { where: string; what: string[] }[] = [
     where: 'Your Supabase project',
     what: [
       'Tasks, planned blocks and their reasons, free time, hours, check-ins',
-      'Chat messages (last 90 days) and memories',
+      'Chat messages (last 90 days, with each reply’s token count) and memories',
       'Learned stats, weekly insights and token usage counts (no prompts, no keys)',
       'Connected calendar account emails and synced events — titles only when the switch above is on',
     ],

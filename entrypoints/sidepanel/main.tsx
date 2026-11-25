@@ -7,8 +7,8 @@ import { idbKV } from '../../lib/local/kv';
 import { formatDay, formatDayTime, formatDuration, formatTime, formatTimeRange } from '../../lib/time';
 import { answerCheckin, changeMode } from '../../lib/ui/actions';
 import { AuthGate } from '../../lib/ui/AuthGate';
-import { ChatThread } from '../../lib/ui/chat/ChatThread';
-import { useChat } from '../../lib/ui/chat/useChat';
+import { ChatThread, compactTokens } from '../../lib/ui/chat/ChatThread';
+import { chatTokenTotal, useChat, type TokenCount } from '../../lib/ui/chat/useChat';
 import { openTab, urls } from '../../lib/ui/extension';
 import { ModePill } from '../../lib/ui/ModeToggle';
 import { mount } from '../../lib/ui/mount';
@@ -26,17 +26,31 @@ type HeaderProps = {
   /** Start a fresh conversation (older messages are no longer sent to the AI). */
   onNewChat?: () => void;
   newChatDisabled?: boolean;
+  /** Tokens used in the current chat. */
+  tokens?: TokenCount;
 };
 
 const iconBtn =
   'flex h-8 w-8 items-center justify-center rounded-input border border-line bg-surface hover:border-line-2 hover:bg-bg disabled:opacity-60';
 
-function Header({ mode, busy, onMode, onNewChat, newChatDisabled }: HeaderProps) {
+const fmtTokens = new Intl.NumberFormat();
+
+function Header({ mode, busy, onMode, onNewChat, newChatDisabled, tokens }: HeaderProps) {
+  const totalTokens = tokens ? tokens.in + tokens.out : 0;
   return (
     // Compact bar: the browser's side-pane title already shows the FocusPilot name and icon.
     <header className="flex shrink-0 items-center justify-between border-b border-line bg-surface px-4 py-2">
       <div className="flex items-center">{onMode && <ModePill mode={mode} disabled={busy} onChange={onMode} />}</div>
       <div className="flex items-center gap-2">
+        {tokens && totalTokens > 0 && (
+          <span
+            className="text-xs tabular-nums text-subtle"
+            title={`This chat: ${fmtTokens.format(tokens.in)} input + ${fmtTokens.format(tokens.out)} output tokens`}
+            aria-label={`This chat used ${fmtTokens.format(totalTokens)} tokens`}
+          >
+            {compactTokens(totalTokens)} tokens
+          </span>
+        )}
         {onNewChat && (
           <button type="button" aria-label="New chat" title="New chat" disabled={newChatDisabled} onClick={onNewChat} className={iconBtn}>
             <SquarePen size={16} className="text-subtle" aria-hidden="true" />
@@ -216,6 +230,7 @@ function SidePanelBody({ session }: { session: Session }) {
           void chat.newChat();
         }}
         newChatDisabled={chat.sending || !chat.messages.length}
+        tokens={chatTokenTotal(chat.messages)}
       />
 
       <StatusLine

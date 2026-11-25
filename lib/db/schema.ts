@@ -141,6 +141,9 @@ export const MessageRow = z.object({
   role: z.enum(['user', 'assistant', 'system', 'tool']),
   content: z.string(),
   tool_calls: z.unknown().nullable(),
+  /** Tokens used by the AI turn that produced this assistant message (null for user messages). */
+  prompt_tokens: z.number().int().nonnegative().nullable().optional(),
+  completion_tokens: z.number().int().nonnegative().nullable().optional(),
   created_at: ts,
 });
 export type MessageRow = z.infer<typeof MessageRow>;
@@ -165,3 +168,13 @@ export const LlmUsageRow = z.object({
   created_at: ts,
 });
 export type LlmUsageRow = z.infer<typeof LlmUsageRow>;
+
+/** One row of the usage_totals() RPC. bigint may arrive as a string, so coerce. */
+export const UsageTotalRow = z.object({
+  provider: z.string(),
+  model: z.string(),
+  prompt_tokens: z.coerce.number().int().nonnegative(),
+  completion_tokens: z.coerce.number().int().nonnegative(),
+  calls: z.coerce.number().int().nonnegative(),
+});
+export type UsageTotalRow = z.infer<typeof UsageTotalRow>;

@@ -6,6 +6,7 @@ import { CalendarsSection } from '../../lib/ui/settings/CalendarsSection';
 import { HoursSection } from '../../lib/ui/settings/HoursSection';
 import { PrivacySection } from '../../lib/ui/settings/PrivacySection';
 import { ProvidersSection } from '../../lib/ui/settings/ProvidersSection';
+import { UsageSection } from '../../lib/ui/settings/UsageSection';
 import { useRepo } from '../../lib/ui/usePlan';
 
 // Design: docs/ui/source/settings.dc.html
@@ -21,6 +22,7 @@ function SettingsBody({ session }: { session: Parameters<typeof AccountCard>[0][
       <HoursSection repo={repo} />
       <div className="flex flex-col gap-5">
         <CalendarsSection />
+        <UsageSection />
         <PrivacySection />
         <AccountCard session={session} />
       </div>

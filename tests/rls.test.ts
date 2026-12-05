@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ProfileRow, TaskRow } from '../lib/db/schema';
-import { loadLocalSupabase, requireOrWarn, type LocalSupabase } from './supabase-env';
+import { loadLocalSupabase, OFFLINE, requireOrWarn } from './supabase-env';
 
 const creds = loadLocalSupabase();
 requireOrWarn(creds, 'rls.test');
@@ -31,7 +31,7 @@ const ALL_TABLES = [
 const noSession = { auth: { persistSession: false, autoRefreshToken: false } };
 
 describe('RLS: user A and user B are isolated', { skip: !creds }, () => {
-  const c = creds as LocalSupabase;
+  const c = creds ?? OFFLINE;
   const admin = createClient(c.url, c.serviceKey, noSession);
   const userIds: string[] = [];
   let a: SupabaseClient;

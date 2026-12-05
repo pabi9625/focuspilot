@@ -9,13 +9,13 @@ import { buildTools } from '../lib/agent/tools';
 import { recordCheckin } from '../lib/checkins/answer';
 import { SupabaseRepo } from '../lib/db/supabase-repo';
 import { replan } from '../lib/planning/replan';
-import { loadLocalSupabase, requireOrWarn, type LocalSupabase } from './supabase-env';
+import { loadLocalSupabase, OFFLINE, requireOrWarn } from './supabase-env';
 
 const env = loadLocalSupabase();
 requireOrWarn(env, 'supabase-repo.test');
 
 describe('SupabaseRepo (local Supabase)', { skip: !env }, () => {
-  const c = env as LocalSupabase;
+  const c = env ?? OFFLINE;
   const admin = createClient(c.url, c.serviceKey, { auth: { persistSession: false } });
   let client: SupabaseClient;
   let repo: SupabaseRepo;

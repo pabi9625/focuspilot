@@ -1,12 +1,11 @@
-# FocusPilot — Privacy Policy (DRAFT)
+# FocusPilot — Privacy Policy
 
-> Draft for a future Chrome Web Store listing. FocusPilot is currently a personal, unpublished extension.
-> Fill in the bracketed parts and host this page publicly before publishing.
+> FocusPilot is currently a personal project and is not yet published on the Chrome Web Store.
 
-_Last updated: [date]_
+_Last updated: 5 December 2026_
 
 FocusPilot is a browser extension that plans your tasks around your calendar and checks in while you work.
-It is operated by [your name / contact email].
+It is built and maintained by Kumarathass Pabilan ([@pabi9625](https://github.com/pabi9625)).
 
 ## What FocusPilot stores, and where
 
@@ -50,4 +49,4 @@ https://myaccount.google.com/permissions or https://account.microsoft.com/privac
 
 ## Contact
 
-[email address]
+Questions or requests about your data: open an issue at https://github.com/pabi9625/focuspilot/issues.

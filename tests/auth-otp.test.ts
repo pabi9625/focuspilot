@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { afterAll, describe, expect, it } from 'vitest';
 import { ProfileRow } from '../lib/db/schema';
-import { loadLocalSupabase, requireOrWarn, type LocalSupabase } from './supabase-env';
+import { loadLocalSupabase, OFFLINE, requireOrWarn } from './supabase-env';
 
 const env = loadLocalSupabase();
 requireOrWarn(env, 'auth-otp.test');
@@ -27,7 +27,7 @@ async function waitForCode(mailpitUrl: string, email: string): Promise<string> {
 }
 
 describe('Sign-in with an emailed code', { skip: !env?.mailpitUrl }, () => {
-  const c = env as LocalSupabase;
+  const c = env ?? OFFLINE;
   const admin = createClient(c.url, c.serviceKey, { auth: { persistSession: false } });
   const email = `otp-${randomUUID()}@example.test`;
 
@@ -55,7 +55,7 @@ describe('Sign-in with an emailed code', { skip: !env?.mailpitUrl }, () => {
 });
 
 describe('Sign-in with email + password', { skip: !env }, () => {
-  const c = env as LocalSupabase;
+  const c = env ?? OFFLINE;
   const admin = createClient(c.url, c.serviceKey, { auth: { persistSession: false } });
   const email = `pw-${randomUUID()}@example.test`;
   const password = `pw-${randomUUID()}`;

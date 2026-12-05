@@ -56,8 +56,3 @@ export function memoryKV(): KV & { data: Map<string, unknown> } {
     },
   };
 }
-
-/** Wipe all device-local FocusPilot state (sign-out / delete my data). */
-export async function clearLocalState(kv: KV, keys: string[]): Promise<void> {
-  for (const k of keys) await kv.delete(k);
-}

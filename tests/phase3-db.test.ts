@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, describe, expect, it } from 'vitest';
 import { SupabaseRepo } from '../lib/db/supabase-repo';
-import { loadLocalSupabase, requireOrWarn, type LocalSupabase } from './supabase-env';
+import { loadLocalSupabase, OFFLINE, requireOrWarn } from './supabase-env';
 
 const env = loadLocalSupabase();
 requireOrWarn(env, 'phase3-db.test');
@@ -17,7 +17,7 @@ const TABLES = [
 ];
 
 describe('Phase 3 DB (local Supabase)', { skip: !env }, () => {
-  const c = env as LocalSupabase;
+  const c = env ?? OFFLINE;
   const admin = createClient(c.url, c.serviceKey, { auth: { persistSession: false } });
   const users: string[] = [];
 

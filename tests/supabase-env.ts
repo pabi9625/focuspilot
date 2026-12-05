@@ -2,6 +2,12 @@ import { execSync } from 'node:child_process';
 
 export type LocalSupabase = { url: string; anonKey: string; serviceKey: string; mailpitUrl: string | undefined };
 
+/**
+ * Stand-in used while the stack is down. Vitest still runs a skipped `describe` body to collect its tests,
+ * so the body needs a non-null object to build clients from. No request is ever sent with it.
+ */
+export const OFFLINE: LocalSupabase = { url: 'http://127.0.0.1:1', anonKey: 'offline', serviceKey: 'offline', mailpitUrl: undefined };
+
 /** Credentials of the local Supabase stack (`npx supabase start`), or null when it isn't running. */
 export function loadLocalSupabase(): LocalSupabase | null {
   try {

@@ -87,7 +87,30 @@ npm run build
 
 Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose `.output/chrome-mv3`. The onboarding wizard guides you through signing in, adding an AI key and setting your hours.
 
-Connecting Google or Outlook calendars needs an OAuth client of your own. [SETUP.md](SETUP.md) has step-by-step instructions.
+Connecting Google or Outlook calendars needs an OAuth client of your own. [SETUP.md](SETUP.md) has step-by-step instructions. Every build from this repo gets the same extension ID (from `extension-key.json`), so the OAuth redirect URL in those steps works for you too.
+
+### Where your data lives
+
+| Data | Stored in |
+|---|---|
+| AI API keys, calendar tokens | `chrome.storage.local`, on your device only |
+| Today's schedule cache, offline outbox | IndexedDB, on your device |
+| Account, tasks, blocks, check-ins, memory, stats | Supabase (your own project, cloud or local) |
+
+FocusPilot needs a Supabase backend for sign-in and data. If `.env` has no Supabase URL and key, the extension shows a "Supabase is not configured" message.
+
+### Run fully locally (Docker)
+
+You can skip the Supabase cloud and run the whole backend on your machine. This needs [Docker](https://www.docker.com/products/docker-desktop/).
+
+```bash
+npx supabase start          # starts Postgres, Auth and the API, and applies the migrations
+npx supabase status         # shows the local API URL and anon key
+```
+
+Put the local **API URL** and **anon key** from `supabase status` into `.env`, then run `npm run build` and load the extension as above. Your data then stays on your machine; only requests to your AI provider and calendars leave it.
+
+Locally, signing up with email and password works straight away, with no confirmation email. If you sign in with an emailed code instead, the email isn't really sent. It arrives in Supabase's local mail viewer (Mailpit), whose URL `npx supabase status` lists.
 
 ### Scripts
 
